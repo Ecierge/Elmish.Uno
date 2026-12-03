@@ -8,8 +8,8 @@
   <PropertyGroup>
     <DotNetVersion>net10.0</DotNetVersion>
     <Nullable>enable</Nullable>
-    <LangVersion Condition="'$(MSBuildProjectExtension)'=='.csproj'">14.0</LangVersion>
-    <LangVersion Condition="'$(MSBuildProjectExtension)'=='.fsproj'">10.0</LangVersion>
+    <LangVersion Condition="'$(MSBuildProjectExtension)'=='.csproj'">15.0</LangVersion>
+    <LangVersion Condition="'$(MSBuildProjectExtension)'=='.fsproj'">11.0</LangVersion>
     <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <EnableCoreMrtTooling Condition="'$(MSBuildRuntimeType)' == 'Core' AND '$(OutputType)' != 'WinExe' AND '$(OutputType)' != 'Exe'">true</EnableCoreMrtTooling>
