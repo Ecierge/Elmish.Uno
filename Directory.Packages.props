@@ -35,7 +35,7 @@
     <PackageVersion Include="FSharp.Control.Reactive" Version="5.0.5" />
     <PackageVersion Include="FsToolkit.ErrorHandling" Version="5.2.0" />
     <PackageVersion Include="FSharp.Interop.Dynamic" Version="5.0.1.268" />
-    <PackageVersion Include="FSharp.Core" Version="10.1.302" />
+    <PackageVersion Include="FSharp.Core" Version="11.0.101" />
     <PackageVersion Include="Hedgehog" Version="2.0.4" />
     <PackageVersion Include="Hedgehog.Xunit.v3" Version="2.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Http" Version="$(MicrosoftExtensionsVersion)" />
