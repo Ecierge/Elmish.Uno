@@ -229,6 +229,11 @@ and ValidationBinding<'model, 'msg, 't> = {
   Errors: string list ref
 }
 
+and SubModelErrorsBinding<'model, 'msg, 't> = {
+  Binding: VmBinding<'model, 'msg, 't>
+  Counts: 'model -> bool
+}
+
 and LazyBinding<'model, 'msg, 'bindingModel, 'bindingMsg, 't> = {
   Binding: VmBinding<'bindingModel, 'bindingMsg, 't>
   Get: 'model -> 'bindingModel
@@ -245,6 +250,7 @@ and VmBinding<'model, 'msg, 't> =
   | BaseVmBinding of BaseVmBinding<'model, 'msg, 't>
   | Cached of CachedBinding<'model, 'msg, 't>
   | Validatation of ValidationBinding<'model, 'msg, 't>
+  | SubModelErrors of SubModelErrorsBinding<'model, 'msg, 't>
   | Lazy of LazyBinding<'model, 'msg, objnull, objnull, 't>
   | AlterMsgStream of AlterMsgStreamBinding<'model, objnull, objnull, 't>
 
@@ -379,6 +385,10 @@ module internal MapOutputType =
         Errors = b.Errors
         Validate = b.Validate
       }
+    | SubModelErrors b -> SubModelErrors {
+        Binding = recursiveCase fOut fIn b.Binding
+        Counts = b.Counts
+      }
 
   let boxVm b : VmBinding<_, _, objnull> = recursiveCase box LanguagePrimitives.IntrinsicFunctions.UnboxFast b
   let unboxVm b = recursiveCase LanguagePrimitives.IntrinsicFunctions.UnboxFast box b
@@ -395,6 +405,7 @@ type SubModelSelectedItemLast() =
     | BaseBindingData d -> this.Base d
     | CachingData d -> this.Recursive d
     | ValidationData d -> this.Recursive d.BindingData
+    | SubModelErrorsData d -> this.Recursive d.BindingData
     | LazyData d -> this.Recursive d.BindingData
     | AlterMsgStreamData d -> this.Recursive d.BindingData
 
@@ -412,6 +423,7 @@ type FirstValidationErrors() =
     | Cached b -> this.Recursive b.Binding
     | Lazy b -> this.Recursive b.Binding
     | AlterMsgStream b -> this.Recursive b.Binding
+    | SubModelErrors b -> this.Recursive b.Binding
     | Validatation b -> b.Errors |> ValueSome // TODO: what if there is more than one validation effect?
 
 
@@ -432,14 +444,116 @@ type FuncsFromSubModelSeqKeyed() =
     | BaseVmBinding b -> this.Base b
     | Cached b -> this.Recursive b.Binding
     | Validatation b -> this.Recursive b.Binding
+    | SubModelErrors b -> this.Recursive b.Binding
     | Lazy b -> this.Recursive b.Binding
     | AlterMsgStream b -> this.Recursive b.Binding
+
+
+/// Finds the children of a sub-model binding that count in HasErrors and builds the check that tells whether the binding contributes errors to its view model.
+type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
+
+  let hasErrors (vm: 'vm) =
+    match box vm with
+    | :? System.ComponentModel.INotifyDataErrorInfo as errorInfo -> errorInfo.HasErrors
+    | _ -> false
+
+  let anyHasErrors (vms: CollectionTarget<'vm, 'vmCollection>) () =
+    // A loop over GetLength and GetAt: an enumerator would allocate on every read of HasErrors
+    let length = vms.GetLength ()
+    let mutable i = 0
+    while i < length && not (hasErrors (vms.GetAt i)) do
+      i <- i + 1
+    i < length
+
+  /// Tells whether any child view model that the binding currently holds has errors.
+  /// ValueNone for a binding that creates no child view models.
+  member _.Children<'model, 'msg, 't>(binding: BaseVmBinding<'model, 'msg, 't>) : (unit -> bool) voption =
+    match binding with
+    | SubModel b -> ValueSome (fun () -> match b.GetVm () with ValueSome vm -> hasErrors vm | ValueNone -> false)
+    | SubModelDialog b -> ValueSome (fun () -> match b.GetVmWinState () with WindowState.Visible vm -> hasErrors vm | WindowState.Closed -> false)
+    | SubModelWin b -> ValueSome (fun () -> match b.GetVmWinState () with WindowState.Visible vm -> hasErrors vm | WindowState.Closed -> false)
+    | SubModelSeqUnkeyed b -> ValueSome (anyHasErrors b.Vms)
+    | SubModelSeqKeyed b -> ValueSome (anyHasErrors b.Vms)
+    | OneWay _
+    | OneWaySeq _
+    | OneWaySeqGrouped _
+    | TwoWay _
+    | TwoWaySeq _
+    | Cmd _
+    | SubModelSelectedItem _ -> ValueNone
+
+  /// The check of the binding for the model of its view model: ValueNone when the binding has no marker for sub-model errors.
+  /// The check reads the current children on every call, so it never needs to be rebuilt when children come and go.
+  member this.Recursive<'model, 'msg, 't>(binding: VmBinding<'model, 'msg, 't>) : ('model -> bool) voption =
+    match binding with
+    | BaseVmBinding _ -> ValueNone
+    | Cached b -> this.Recursive b.Binding
+    | Validatation b -> this.Recursive b.Binding
+    // Counts of a marker below Lazy or AlterMsgStream takes the model of that layer
+    | Lazy b -> this.Recursive<objnull, objnull, 't> b.Binding |> ValueOption.map (fun check -> b.Get >> check)
+    | AlterMsgStream b -> this.Recursive<objnull, objnull, 't> b.Binding |> ValueOption.map (fun check -> b.Get >> check)
+    | SubModelErrors b ->
+      match this.Recursive b.Binding with
+      | ValueSome inner -> ValueSome (fun model -> b.Counts model && inner model)
+      | ValueNone ->
+        match this.ChildrenOf b.Binding with
+        | ValueSome anyChildHasErrors -> ValueSome (fun model -> b.Counts model && anyChildHasErrors ())
+        | ValueNone ->
+          loggingArgs.log.LogError("[{BindingNameChain}] Binding {BindingName} is marked to count the errors of its child view models, but it creates none. The marker is ignored.", loggingArgs.nameChain, name)
+          ValueNone
+
+  member private this.ChildrenOf<'model, 'msg, 't>(binding: VmBinding<'model, 'msg, 't>) : (unit -> bool) voption =
+    match binding with
+    | BaseVmBinding b -> this.Children b
+    | Cached b -> this.ChildrenOf b.Binding
+    | Validatation b -> this.ChildrenOf b.Binding
+    | SubModelErrors b -> this.ChildrenOf b.Binding
+    | Lazy b -> this.ChildrenOf b.Binding
+    | AlterMsgStream b -> this.ChildrenOf b.Binding
+
+
+/// Gives the parent a way to hear when the HasErrors of a child view model changes outside of its own update:
+/// a static child view model creates a validated binding on the first read of its property.
+type SubModelErrorsSubscription(onChildHasErrorsChanged: unit -> unit) =
+
+  let subscribe (vm: 'vm) : 'vm =
+    match box vm with
+    | :? System.ComponentModel.INotifyPropertyChanged as child ->
+      child.PropertyChanged.Add (fun args -> if args.PropertyName = "HasErrors" then onChildHasErrorsChanged ())
+    | _ -> ()
+    vm
+
+  member _.Base<'model, 'msg, 't>(data: BaseBindingData<'model, 'msg, 't>) : BaseBindingData<'model, 'msg, 't> =
+    match data with
+    | SubModelData d -> SubModelData { d with CreateViewModel = d.CreateViewModel >> subscribe }
+    | SubModelDialogData d -> SubModelDialogData { d with CreateViewModel = d.CreateViewModel >> subscribe }
+    | SubModelWinData d -> SubModelWinData { d with CreateViewModel = d.CreateViewModel >> subscribe }
+    | SubModelSeqUnkeyedData d -> SubModelSeqUnkeyedData { d with CreateViewModel = d.CreateViewModel >> subscribe }
+    | SubModelSeqKeyedData d -> SubModelSeqKeyedData { d with CreateViewModel = d.CreateViewModel >> subscribe }
+    | OneWayData _
+    | OneWaySeqData _
+    | OneWaySeqGroupedData _
+    | TwoWayData _
+    | TwoWaySeqData _
+    | CmdData _
+    | SubModelSelectedItemData _ -> data
+
+  /// Wraps the creation of the view models in the binding data, so that every view model the binding creates, now and later, is subscribed.
+  member this.Recursive<'model, 'msg, 't when 'msg : not null>(data: BindingData<'model, 'msg, 't>) : BindingData<'model, 'msg, 't> =
+    match data with
+    | BaseBindingData d -> this.Base d |> BaseBindingData
+    | CachingData d -> this.Recursive d |> CachingData
+    | ValidationData d -> ValidationData { d with BindingData = this.Recursive d.BindingData }
+    | SubModelErrorsData d -> SubModelErrorsData { d with BindingData = this.Recursive d.BindingData }
+    | LazyData d -> LazyData { d with BindingData = this.Recursive d.BindingData }
+    | AlterMsgStreamData d -> AlterMsgStreamData { d with BindingData = this.Recursive d.BindingData }
 
 
 type Initialize<'t>
       (loggingArgs: LoggingViewModelArgs,
        name: string,
-       getFunctionsForSubModelSelectedItem: string -> SelectedItemBinding<obj, obj, 't, obj> voption) =
+       getFunctionsForSubModelSelectedItem: string -> SelectedItemBinding<obj, obj, 't, obj> voption,
+       onChildHasErrorsChanged: unit -> unit) =
 
   let { log = log
         logPerformance = logPerformance
@@ -651,6 +765,11 @@ type Initialize<'t>
           let d = d |> BindingData.Validation.measureFunctions measure
           let! b = this.Recursive(initialModel, dispatch, getRootModel, getCurrentModel, d.BindingData)
           return b.AddValidation initialModel d.Validate
+      | SubModelErrorsData d ->
+          // Every view model that the binding creates, now and on later updates, tells the parent when its HasErrors changes
+          let bindingData = SubModelErrorsSubscription(onChildHasErrorsChanged).Recursive d.BindingData
+          let! b = this.Recursive(initialModel, dispatch, getRootModel, getCurrentModel, bindingData)
+          return { Binding = b; Counts = d.Counts } |> SubModelErrors
       | LazyData d ->
           let initialModel' = d.Get initialModel
           let getCurrentModel' : unit -> obj = getCurrentModel >> d.Get
@@ -856,6 +975,7 @@ type Update<'t>
             ErrorsChanged name :: updates
           else
             updates
+      | SubModelErrors b -> this.Recursive(currentModel, newModel, b.Binding)
       | Lazy b ->
           let currentModel' = currentModel |> b.Get
           let newModel' = newModel |> b.Get
@@ -921,6 +1041,7 @@ type [<Struct>] Get<'t>(nameChain: string) =
             x |> Result.iter (fun v -> b.SetCache (Some v))
             x
     | Validatation b -> this.Recursive(model, b.Binding)
+    | SubModelErrors b -> this.Recursive(model, b.Binding)
     | Lazy b -> this.Recursive(b.Get model, b.Binding)
     | AlterMsgStream b -> this.Recursive(b.Get model, b.Binding)
 
@@ -956,5 +1077,6 @@ type [<Struct>] Set<'t>(value: 't) =
         // so don't clear the cache here
         this.Recursive<'model, 'msg>(model, b.Binding)
     | Validatation b -> this.Recursive<'model, 'msg>(model, b.Binding)
+    | SubModelErrors b -> this.Recursive<'model, 'msg>(model, b.Binding)
     | Lazy b -> this.Recursive<objnull, objnull>(b.Get model, b.Binding)
     | AlterMsgStream b -> this.Recursive<objnull, objnull>(b.Get model, b.Binding)

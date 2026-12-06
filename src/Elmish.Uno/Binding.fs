@@ -66,6 +66,30 @@ module Binding =
     |> mapData (addValidation validate)
 
   /// <summary>
+  ///   Counts the errors of the child view models that the given sub-model binding creates in <c>HasErrors</c>
+  ///   of the view model that holds the binding.
+  ///   The view model raises <c>PropertyChanged</c> for <c>HasErrors</c> when the aggregate changes,
+  ///   also when a child view model creates its validated bindings on the first read of its property.
+  ///   Valid for <c>subModel</c>, <c>subModelOpt</c>, <c>subModelSeq</c>, <c>subModelWin</c> and <c>subModelDialog</c>
+  ///   bindings, typed or not; on a binding of another kind the marker is ignored and an error is logged.
+  /// </summary>
+  /// <param name="binding">The sub-model binding whose children's errors count.</param>
+  let addSubModelErrors (binding: Binding<'model, 'msg, 't>) : Binding<'model, 'msg, 't> =
+    binding
+    |> mapData (BindingData.addSubModelErrors (fun _ -> true))
+
+  /// <summary>
+  ///   Like <c>addSubModelErrors</c>, but the errors of the child view models count only while the model satisfies the predicate.
+  ///   Use it where the children that do not apply to the model are still alive, for example a tab for each type of an entity
+  ///   of which only the selected one is relevant.
+  /// </summary>
+  /// <param name="counts">Returns whether the errors of the children count for the given model.</param>
+  /// <param name="binding">The sub-model binding whose children's errors count.</param>
+  let addSubModelErrorsWhen (counts: 'model -> bool) (binding: Binding<'model, 'msg, 't>) : Binding<'model, 'msg, 't> =
+    binding
+    |> mapData (BindingData.addSubModelErrors counts)
+
+  /// <summary>
   ///   Adds laziness to the updating of the given binding. If the models are considered equal,
   ///   then updating of the given binding is skipped.
   /// </summary>

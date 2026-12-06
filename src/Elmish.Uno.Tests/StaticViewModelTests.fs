@@ -143,6 +143,42 @@ type internal OverridingVm(model: int) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// A static child view model: its model is its value, and it has errors while the value is negative.
+type internal ChildVm(args: ViewModelArgs<int, string>) =
+  inherit ViewModelBase<int, string>(args)
+
+  static member ErrorsOfValue m = if m < 0 then [ "must not be negative" ] else []
+
+  member vm.Value = vm.Get (Binding.OneWayT.id "Value" |> Binding.addValidation ChildVm.ErrorsOfValue)
+
+/// A static view model whose child has the model of its parent, and the errors of the child count in HasErrors.
+type internal ParentVm(args: ViewModelArgs<int, string>) =
+  inherit ViewModelBase<int, string>(args)
+
+  member vm.Child = vm.Get (Binding.SubModelT.req ChildVm "Child" |> Binding.addSubModelErrors)
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// A static view model whose child exists while the model is not zero, and the errors of the child count in HasErrors.
+type internal OptionalParentVm(args: ViewModelArgs<int, string>) =
+  inherit ViewModelBase<int, string>(args)
+
+  member vm.Child =
+    vm.Get (
+      Binding.SubModelT.vopt ChildVm "Child"
+      |> Binding.mapModel (fun m -> if m = 0 then ValueNone else ValueSome m)
+      |> Binding.addSubModelErrors)
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// A static view model whose child has a child of its own, and the errors of the child count in HasErrors.
+type internal GrandparentVm(args: ViewModelArgs<int, string>) =
+  inherit ViewModelBase<int, string>(args)
+
+  member vm.Parent = vm.Get (Binding.SubModelT.req ParentVm "Parent" |> Binding.addSubModelErrors)
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
 /// <summary>
 /// A static view model whose <see cref="ViewModelBase.HasErrors"/> adds a rule on the model, so that it can be <see langword="true"/> before anything announced it.
 /// </summary>
@@ -696,3 +732,98 @@ module Validation =
 
     test <@ vm'.HasErrors = false @>
     test <@ events.NumPcTriggersFor "HasErrors" = 0 @>
+
+
+module SubModelErrors =
+
+  let private args model : ViewModelArgs<int, string> =
+    { initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none }
+
+  let private hasErrors (vm: obj) = (vm :?> INotifyDataErrorInfo).HasErrors
+
+
+  [<Fact>]
+  let ``when a child registers a validated binding on its first read, the parent must trigger PC on HasErrors once`` () =
+    let parent = ParentVm(args (-1))
+    let child = parent.Child // the child has not registered its binding yet
+    let events = EventCounter parent
+
+    test <@ hasErrors parent = false @>
+
+    child.Value |> ignore
+
+    test <@ hasErrors child @>
+    test <@ hasErrors parent @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  [<Fact>]
+  let ``when the model is updated and the child gets and loses errors, the parent must trigger PC on HasErrors once per change`` () =
+    let parent = ParentVm(args 1)
+    let child = parent.Child
+    child.Value |> ignore
+    let events = EventCounter parent
+
+    test <@ hasErrors parent = false @>
+
+    parent.UpdateModel (-1) // the child gets errors while the parent is updating, and its own PC must not count twice
+
+    test <@ hasErrors parent @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+    parent.UpdateModel (-2) // the child still has errors
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+    parent.UpdateModel 3
+
+    test <@ hasErrors parent = false @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
+
+
+  [<Fact>]
+  let ``when a child that was created after the registration registers a validated binding, the parent must trigger PC on HasErrors once`` () =
+    let parent = OptionalParentVm(args 0)
+
+    test <@ isNull (box parent.Child) @> // registers the binding, and there is no child yet
+
+    parent.UpdateModel (-1) // the child appears
+    let child = parent.Child
+    let events = EventCounter parent
+
+    test <@ hasErrors parent = false @> // the child has not registered its binding yet
+
+    child.Value |> ignore
+
+    test <@ hasErrors parent @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  [<Fact>]
+  let ``when a grandchild registers a validated binding on its first read, the root must trigger PC on HasErrors once`` () =
+    let root = GrandparentVm(args (-1))
+    let child = root.Parent.Child
+    let events = EventCounter root
+
+    test <@ hasErrors root = false @>
+
+    child.Value |> ignore
+
+    test <@ hasErrors root @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  [<Fact>]
+  let ``when the model is updated and the grandchild gets errors, the root must trigger PC on HasErrors once`` () =
+    let root = GrandparentVm(args 1)
+    let parent = root.Parent
+    let child = parent.Child
+    child.Value |> ignore
+    let events = EventCounter root
+
+    root.UpdateModel (-1)
+
+    test <@ hasErrors child @>
+    test <@ hasErrors parent @>
+    test <@ hasErrors root @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
