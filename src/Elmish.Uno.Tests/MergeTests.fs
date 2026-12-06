@@ -4,6 +4,7 @@ open System
 open System.Collections.ObjectModel
 open System.Collections.Specialized
 
+open Xunit
 open Hedgehog
 open Hedgehog.FSharp
 open Hedgehog.Xunit
@@ -270,3 +271,65 @@ let ``starting with two TestClass instances, when merging after updating the las
     let actual = mTarget
     test <@ actual.Value.Id = tc2.Id @>
   }
+
+
+/// Generates an item as a pair of an ID and a value.
+/// There are few IDs and few values, so two lists often contain items with the same ID and sometimes with the same value.
+let private genItem = gen {
+  let! id = Gen.int32 (Range.constant 0 7)
+  let! value = Gen.int32 (Range.constant 0 2)
+  return id, value
+}
+
+let private genItems = genItem |> Gen.list (Range.constant 0 8) |> Gen.map (List.distinctBy fst)
+
+type ItemsAttribute() =
+  inherit GenAttribute<(int * int) list>()
+  override _.Generator = genItems
+
+[<Property>]
+let ``starting with random items, when merging random items, should call update with the index at which the target item is``
+    ([<Items>] list1: (int * int) list) ([<Items>] list2: (int * int) list) =
+  let observableCollection = ObservableCollection<_> list1
+  let calls = ResizeArray<_> ()
+  let update targetItem sourceItem index =
+    let isAtIndex = index >= 0 && index < observableCollection.Count && observableCollection.[index] = targetItem
+    if not isAtIndex then calls.Add ((targetItem, sourceItem, index))
+
+  merge fst fst createAsId update (observableCollection |> CollectionTarget.create) (list2 |> List.toArray)
+
+  let misplaced = calls |> Seq.toList
+  test <@ misplaced = [] @>
+
+/// Merges as the OneWaySeq binding does: an item that differs from the target item replaces it.
+let private mergeReplacing (observableCollection: ObservableCollection<int * int>) (list: (int * int) list) =
+  let target = observableCollection |> CollectionTarget.create
+  let update oldItem newItem index = if oldItem <> newItem then target.SetAt (index, newItem)
+  merge fst fst createAsId update target (list |> List.toArray)
+
+[<Property>]
+let ``starting with random items, when merging random items with changed values, should contain the merged items``
+    ([<Items>] list1: (int * int) list) ([<Items>] list2: (int * int) list) =
+  let observableCollection = ObservableCollection<_> list1
+
+  mergeReplacing observableCollection list2
+
+  testObservableCollectionContainsDataInArray observableCollection (list2 |> List.toArray)
+
+[<Fact>]
+let ``starting with one item, when merging a changed item after an addition before it, should contain the merged items`` () =
+  let observableCollection = ObservableCollection<_> [ 0, 0 ]
+  let list2 = [ 1, 0; 0, 1 ]
+
+  mergeReplacing observableCollection list2
+
+  testObservableCollectionContainsDataInArray observableCollection (list2 |> List.toArray)
+
+[<Fact>]
+let ``starting with two items, when merging a changed item after a removal before it, should contain the merged items`` () =
+  let observableCollection = ObservableCollection<_> [ 0, 0; 1, 0 ]
+  let list2 = [ 1, 1 ]
+
+  mergeReplacing observableCollection list2
+
+  testObservableCollectionContainsDataInArray observableCollection (list2 |> List.toArray)
