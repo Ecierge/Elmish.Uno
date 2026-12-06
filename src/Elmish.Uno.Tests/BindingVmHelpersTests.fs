@@ -26,7 +26,7 @@ module Initialize =
       |> BindingData.addValidation List.singleton
 
     let vmBinding =
-      Initialize(LoggingViewModelArgs.none, name, noGetSelectedItemCall)
+      Initialize(LoggingViewModelArgs.none, name, noGetSelectedItemCall, ignore)
         .Recursive("", ignore, (fun _ -> failwith "Should not call getCurrentModel on initialize"), (fun _ -> failwith "Should not call getCurrentModel on initialize"), binding)
       |> ValueOption.toOption
 
@@ -41,7 +41,7 @@ module Get =
       let binding =
         BindingData.OneWay.id
       let vmBinding =
-        Initialize(LoggingViewModelArgs.none, name, noGetSelectedItemCall)
+        Initialize(LoggingViewModelArgs.none, name, noGetSelectedItemCall, ignore)
           .Recursive(expectedModel, ignore, (fun () -> expectedModel :> obj), (fun () -> expectedModel), binding)
           .Value
 
@@ -69,7 +69,7 @@ module Get =
       failwith $"Should not dispatch, got {msg}"
 
     let vmBinding =
-      Initialize(LoggingViewModelArgs.none, "Nothing", (fun _ -> failwith "Should not call get selected item"))
+      Initialize(LoggingViewModelArgs.none, "Nothing", (fun _ -> failwith "Should not call get selected item"), ignore)
         .Recursive((), dispatch, (fun () -> Unchecked.defaultof<_>), (fun () -> ()), binding.Data)
       |> ValueOption.defaultWith (fun () -> failwith $"Could not create VmBinding after passing in BindingData: {binding}")
 
@@ -92,7 +92,7 @@ module Set =
         BindingData.TwoWay.id
 
       let vmBinding =
-        Initialize(LoggingViewModelArgs.none, name, noGetSelectedItemCall)
+        Initialize(LoggingViewModelArgs.none, name, noGetSelectedItemCall, ignore)
           .Recursive(initialModel, dispatch, (fun () -> model.Value :> obj), (fun () -> model.Value), binding)
           .Value
 
@@ -123,7 +123,7 @@ module Update =
       let binding =
         BindingData.TwoWay.id
       let vmBinding =
-        Initialize(LoggingViewModelArgs.none, name, noGetSelectedItemCall)
+        Initialize(LoggingViewModelArgs.none, name, noGetSelectedItemCall, ignore)
           .Recursive(initialModel, dispatch, (fun () -> model.Value :> obj), (fun () -> model.Value), binding)
           .Value
 

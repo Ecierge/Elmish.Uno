@@ -18,6 +18,7 @@ module internal Helpers =
     | BaseBindingData d -> d
     | CachingData d -> getBaseBindingData d
     | ValidationData d -> getBaseBindingData d.BindingData
+    | SubModelErrorsData d -> getBaseBindingData d.BindingData
     | LazyData d ->
         d.BindingData
         |> BindingData.mapModel d.Get
@@ -2022,6 +2023,57 @@ module subModelSelectedItem =
       let d = Binding.subModelSelectedItem("", get, set) |> getSubModelSelectedItemData
       test <@ d.Set (p |> ValueOption.ofOption |> ValueOption.map (box >> nonNull)) m = set p @>
 
+
+
+module addSubModelErrors =
+
+  let private getSubModelErrorsData binding =
+    match binding with
+    | { Data = SubModelErrorsData d } -> d
+    | _ -> failwith "Incorrect binding"
+
+
+  [<Property>]
+  let ``addSubModelErrors keeps the name and counts the errors of the children for every model`` (bindingName: string) (x: int) =
+    let binding = bindingName |> Binding.subModel(string<int>, []) |> Binding.addSubModelErrors
+
+    test <@ binding.Name = bindingName @>
+    test <@ (getSubModelErrorsData binding).Counts x @>
+
+
+  [<Property>]
+  let ``addSubModelErrorsWhen counts the errors of the children only while the predicate holds`` (x: int) =
+    let counts (m: int) = m > 0
+    let d = "" |> Binding.subModel(string<int>, []) |> Binding.addSubModelErrorsWhen counts |> getSubModelErrorsData
+
+    test <@ d.Counts x = counts x @>
+
+
+  [<Property>]
+  let ``mapModel maps the model of the predicate`` (x: int) =
+    let counts (m: int64) = m > 0L
+    let mapModel (n: int) = int64 n * 2L
+    let d =
+      ""
+      |> Binding.subModel(string<int64>, [])
+      |> Binding.addSubModelErrorsWhen counts
+      |> Binding.mapModel mapModel
+      |> getSubModelErrorsData
+
+    test <@ d.Counts x = counts (mapModel x) @>
+
+
+  [<Property>]
+  let ``mapMsg keeps the predicate`` (x: int) =
+    let counts (m: int) = m > 0
+    let d =
+      ""
+      |> Binding.subModel(string<int>, [])
+      |> Binding.addSubModelErrorsWhen counts
+      |> Binding.mapMsg id
+      |> getSubModelErrorsData
+
+    test <@ d.Counts x = counts x @>
 
 
 module sorting =

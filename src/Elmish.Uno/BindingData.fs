@@ -166,6 +166,14 @@ and ValidationData<'model, 'msg, 't when 'msg : not null> = {
 }
 
 
+/// Marks a sub-model binding: the errors of the view models that the binding creates count in HasErrors of the view model that holds the binding.
+and SubModelErrorsData<'model, 'msg, 't when 'msg : not null> = {
+  BindingData : BindingData<'model, 'msg, 't>
+  /// Whether the errors of the child view models count for the given model.
+  Counts : 'model -> bool
+}
+
+
 and LazyData<'model, 'msg, 'bindingModel, 'bindingMsg, 't when 'msg : not null and 'bindingMsg : not null> = {
   BindingData : BindingData<'bindingModel, 'bindingMsg, 't>
   Get : 'model -> 'bindingModel
@@ -209,6 +217,7 @@ and BindingData<'model, 'msg, 't when 'msg : not null> =
   | BaseBindingData of BaseBindingData<'model, 'msg, 't>
   | CachingData of BindingData<'model, 'msg, 't>
   | ValidationData of ValidationData<'model, 'msg, 't>
+  | SubModelErrorsData of SubModelErrorsData<'model, 'msg, 't>
   | LazyData of LazyData<'model, 'msg, obj, obj, 't>
   | AlterMsgStreamData of AlterMsgStreamData<'model, 'msg, obj, obj, obj, 't>
 
@@ -306,6 +315,11 @@ module BindingData =
         ValidationData {
           BindingData = recursiveCase<'model, 'msg, 't0, 't1> fOut fIn d.BindingData
           Validate = d.Validate
+        }
+      | SubModelErrorsData d ->
+        SubModelErrorsData {
+          BindingData = recursiveCase<'model, 'msg, 't0, 't1> fOut fIn d.BindingData
+          Counts = d.Counts
         }
       | LazyData d ->
         LazyData {
@@ -410,6 +424,7 @@ module BindingData =
       | BaseBindingData d -> d |> baseCase |> BaseBindingData
       | CachingData d -> d |> recursiveCase |> CachingData
       | ValidationData d -> ValidationData { BindingData = recursiveCase d.BindingData; Validate = f >> d.Validate }
+      | SubModelErrorsData d -> SubModelErrorsData { BindingData = recursiveCase d.BindingData; Counts = f >> d.Counts }
       | LazyData d ->
         LazyData {
           BindingData = d.BindingData
@@ -522,6 +537,7 @@ module BindingData =
       | BaseBindingData d -> d |> baseCase |> BaseBindingData
       | CachingData d -> d |> recursiveCase |> CachingData
       | ValidationData d -> ValidationData { BindingData = recursiveCase d.BindingData; Validate = d.Validate }
+      | SubModelErrorsData d -> SubModelErrorsData { BindingData = recursiveCase d.BindingData; Counts = d.Counts }
       | LazyData d ->
         LazyData {
           BindingData = d.BindingData
@@ -546,6 +562,7 @@ module BindingData =
 
   let addCaching b = b |> CachingData
   let addValidation validate b = { BindingData = b; Validate = validate } |> ValidationData
+  let addSubModelErrors counts b = { BindingData = b; Counts = counts } |> SubModelErrorsData
   let internal boxNonNull o = o :> obj
   let addLazy (equals : 'model -> 'model -> bool) b =
     {
