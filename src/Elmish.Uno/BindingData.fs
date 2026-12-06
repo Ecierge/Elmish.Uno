@@ -633,6 +633,15 @@ module BindingData =
     let measureFunctions mGet = mapFunctions (mGet "get")
 
 
+  /// The data of a binding that validates the model as a whole and not a single property.
+  /// It exposes nothing and never updates, so it never raises PropertyChanged,
+  /// but its errors are reported for the empty property name and count in HasErrors.
+  let entityValidation<'model, 'msg when 'model : not null and 'msg : not null> (validate: 'model -> string list) : BindingData<'model, 'msg, obj> =
+    OneWay.id<obj, obj>
+    |> addLazy (fun _ _ -> true)
+    |> addValidation validate
+
+
   module OneWaySeq =
 
     let mapMinorTypes

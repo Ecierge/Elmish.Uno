@@ -115,7 +115,7 @@ type internal ViewModelHelper<'model, 'msg> =
       j < checks.Length
 
   member x.GetErrors name =
-    let name = name |> Option.ofObj |> Option.defaultValue "<null>" // entity-level errors are being requested when given null or ""  https://docs.microsoft.com/en-us/dotnet/api/system.componentmodel.inotifydataerrorinfo.geterrors#:~:text=null%20or%20Empty%2C%20to%20retrieve%20entity-level%20errors
+    let name = name |> Option.ofObj |> Option.defaultValue "" // entity-level errors are being requested when given null or "", and they are registered under the empty name  https://docs.microsoft.com/en-us/dotnet/api/system.componentmodel.inotifydataerrorinfo.geterrors#:~:text=null%20or%20Empty%2C%20to%20retrieve%20entity-level%20errors
     x.LoggingArgs.log.LogTrace("[{BindingNameChain}] GetErrors {BindingName}", x.LoggingArgs.nameChain, name)
     x.ValidationErrors
     |> IReadOnlyDictionary.tryFind name
@@ -598,6 +598,19 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
 
   member vm.Set<'T> (binding: Binding<'model, 'msg, 'T>, value: 'T) =
     vm.Set<'T>(value, binding.Name) (fun _ -> binding)
+
+  /// <summary>
+  ///   Validates the model as a whole and not a single property, for example a rule across several properties.
+  ///   Call it from the constructor, at most once, and put all rules into one function.
+  ///   The errors are returned by <c>GetErrors</c> for <c>null</c> and for an empty property name,
+  ///   <c>ErrorsChanged</c> is raised for the empty property name when they change, and they count in <c>HasErrors</c>.
+  /// </summary>
+  /// <param name="validate">Returns the errors associated with the given model.</param>
+  member vm.AddEntityValidation (validate: 'model -> string list) : unit =
+    if helper.Bindings.ContainsKey "" then
+      log.LogError("[{BindingNameChain}] AddEntityValidation FAILED: The view model already has entity-level validation, put all rules into one function", nameChain)
+      failwithf $"[%s{nameChain}] AddEntityValidation FAILED: The view model already has entity-level validation"
+    vm.Get<objnull>(createBinding (BindingData.entityValidation validate) "") |> ignore
 
   abstract HasErrors : bool
   default _.HasErrors = helper.HasErrors
