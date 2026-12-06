@@ -810,6 +810,28 @@ module TwoWayValidate =
     }
 
 
+  [<Fact>]
+  let ``HasErrors must not allocate`` () =
+    let get _ = ""
+    let set _ _ = ""
+    let validateNegative m = if m < 0 then ValueSome (string m) else ValueNone
+    let validateNever _ = ValueNone
+    let bindings =
+      [ twoWayValidate "First" get set validateNever
+        twoWayValidate "Second" get set validateNegative
+        twoWayValidate "Third" get set validateNever ]
+    let withErrors = TestVm(-1, bindings) :> INotifyDataErrorInfo
+    let withoutErrors = TestVm(1, bindings) :> INotifyDataErrorInfo
+
+    let allocatedWithErrors = allocatedBytes (fun () -> for _ in 1 .. 1000 do withErrors.HasErrors |> ignore)
+    let allocatedWithoutErrors = allocatedBytes (fun () -> for _ in 1 .. 1000 do withoutErrors.HasErrors |> ignore)
+
+    test <@ withErrors.HasErrors @>
+    test <@ withoutErrors.HasErrors = false @>
+    test <@ allocatedWithErrors = 0L @>
+    test <@ allocatedWithoutErrors = 0L @>
+
+
 
 module Cmd =
 

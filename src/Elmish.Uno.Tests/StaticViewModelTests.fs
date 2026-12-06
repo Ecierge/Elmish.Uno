@@ -84,6 +84,48 @@ module TestVm =
     let GetPropertyName<'model, 'msg, 'B1 when 'model : not null and 'msg : not null> =
         TestVm<'model, 'msg, 'B1>.GetPropertyName
 
+/// Counts the events of a view model by property name.
+type internal EventCounter(vm: obj) =
+  let pcTriggers = ConcurrentDictionary<string, int>()
+  let ecTriggers = ConcurrentDictionary<string, int>()
+
+  do
+    (vm :?> INotifyPropertyChanged).PropertyChanged.Add (fun e ->
+      pcTriggers.AddOrUpdate(e.PropertyName |> nonNull, 1, (fun _ count -> count + 1)) |> ignore
+    )
+
+    (vm :?> INotifyDataErrorInfo).ErrorsChanged.Add (fun e ->
+      ecTriggers.AddOrUpdate(e.PropertyName |> nonNull, 1, (fun _ count -> count + 1)) |> ignore
+    )
+
+  member _.NumPcTriggersFor propName =
+    pcTriggers.TryGetValue propName |> snd
+
+  member _.NumEcTriggersFor propName =
+    ecTriggers.TryGetValue propName |> snd
+
+/// A static view model with two validated bindings, each read through its own property as an application view model does.
+type internal ValidatedVm(model: int) =
+  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  static member ErrorsOfPositive m = if m <= 0 then [ "must be positive" ] else []
+  static member ErrorsOfEven m = if m % 2 <> 0 then [ "must be even" ] else []
+
+  member vm.Positive = vm.Get (Binding.OneWayT.id "Positive" |> Binding.addValidation ValidatedVm.ErrorsOfPositive)
+  member vm.Even = vm.Get (Binding.OneWayT.id "Even" |> Binding.addValidation ValidatedVm.ErrorsOfEven)
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// A static view model that overrides HasErrors to add a condition that the model does not hold.
+type internal OverridingVm(model: int) =
+  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  member val Forced = false with get, set
+
+  override vm.HasErrors = base.HasErrors || vm.Forced
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
 [<AutoOpen>]
 module Helpers =
 
@@ -343,3 +385,124 @@ module OneWayLazy =
     vm.UpdateModel m2
 
     test <@ vm.NumPcTriggersFor TestVm.GetPropertyName = if not eq then 1 else 0 @>
+
+module Validation =
+
+  [<Fact>]
+  let ``when a validated binding that has errors is first retrieved, must trigger EC for it and PC on HasErrors once`` () =
+    let vm = ValidatedVm(-1)
+    let events = EventCounter vm
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors = false @> // nothing is registered yet
+
+    let _ = vm.Positive
+
+    test <@ vm'.HasErrors @>
+    test <@ events.NumEcTriggersFor "Positive" = 1 @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  [<Fact>]
+  let ``when a validated binding that has no errors is first retrieved, must trigger neither EC nor PC on HasErrors`` () =
+    let vm = ValidatedVm(2)
+    let events = EventCounter vm
+
+    let _ = vm.Positive
+
+    test <@ (vm :> INotifyDataErrorInfo).HasErrors = false @>
+    test <@ events.NumEcTriggersFor "Positive" = 0 @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 0 @>
+
+
+  [<Fact>]
+  let ``when a second validated binding that has errors is retrieved, must trigger EC for it but PC on HasErrors only once`` () =
+    let vm = ValidatedVm(-1)
+    let events = EventCounter vm
+
+    let _ = vm.Positive
+    let _ = vm.Even
+
+    test <@ events.NumEcTriggersFor "Positive" = 1 @>
+    test <@ events.NumEcTriggersFor "Even" = 1 @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  [<Fact>]
+  let ``when a registered binding is retrieved again, must trigger nothing`` () =
+    let vm = ValidatedVm(-1)
+    let _ = vm.Positive
+    let events = EventCounter vm
+
+    let _ = vm.Positive
+
+    test <@ events.NumEcTriggersFor "Positive" = 0 @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 0 @>
+
+
+  [<Fact>]
+  let ``when model is updated, must trigger PC on HasErrors once per change of its value`` () =
+    let vm = ValidatedVm(2)
+    let _ = vm.Positive
+    let _ = vm.Even
+    let events = EventCounter vm
+    let vm' = vm :> INotifyDataErrorInfo
+
+    vm.UpdateModel (-2) // Positive gets errors
+
+    test <@ vm'.HasErrors @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+    vm.UpdateModel (-4) // still has the same errors
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+    vm.UpdateModel 2 // errors gone
+
+    test <@ vm'.HasErrors = false @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
+
+
+  [<Fact>]
+  let ``when HasErrors is overridden, INotifyDataErrorInfo.HasErrors must return the overriding value`` () =
+    let vm = OverridingVm(1)
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors = false @>
+
+    vm.Forced <- true
+
+    test <@ vm'.HasErrors @>
+    test <@ vm'.HasErrors = vm.HasErrors @>
+
+
+  [<Fact>]
+  let ``when the overriding value of HasErrors changes, must trigger PC on HasErrors once after model is updated`` () =
+    let vm = OverridingVm(1)
+    let events = EventCounter vm
+
+    vm.Forced <- true
+    vm.UpdateModel 2
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+    vm.UpdateModel 3
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  [<Fact>]
+  let ``HasErrors must not allocate`` () =
+    let withErrors = ValidatedVm(-1)
+    let withoutErrors = ValidatedVm(2)
+    for vm in [ withErrors; withoutErrors ] do
+      vm.Positive |> ignore
+      vm.Even |> ignore
+    let withErrors'= withErrors :> INotifyDataErrorInfo
+    let withoutErrors' = withoutErrors :> INotifyDataErrorInfo
+
+    let allocatedWithErrors = allocatedBytes (fun () -> for _ in 1 .. 1000 do withErrors'.HasErrors |> ignore)
+    let allocatedWithoutErrors = allocatedBytes (fun () -> for _ in 1 .. 1000 do withoutErrors'.HasErrors |> ignore)
+
+    test <@ allocatedWithErrors = 0L @>
+    test <@ allocatedWithoutErrors = 0L @>

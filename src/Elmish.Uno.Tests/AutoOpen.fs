@@ -49,6 +49,15 @@ type InvokeTester3<'a, 'b, 'c, 'd>(f: 'a -> 'b -> 'c -> 'd) =
     values <- []
 
 
+/// The bytes the current thread allocates while the action runs.
+/// The action runs once before the measured run, so that the JIT and static caches do not count.
+let allocatedBytes (action: unit -> unit) =
+  action ()
+  let before = System.GC.GetAllocatedBytesForCurrentThread ()
+  action ()
+  System.GC.GetAllocatedBytesForCurrentThread () - before
+
+
 [<RequireQualifiedAccess>]
 module Gen =
 

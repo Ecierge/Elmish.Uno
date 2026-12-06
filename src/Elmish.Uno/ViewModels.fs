@@ -54,16 +54,24 @@ type internal ViewModelHelper<'model, 'msg> =
     LoggingArgs: LoggingViewModelArgs
     Model: 'model
     Bindings: Map<string, VmBinding<'model, 'msg, objnull>>
+    /// The errors of the validated bindings by binding name. GetErrors reads them.
     ValidationErrors: Map<string, string list ref>
+    /// The same error cells as in ValidationErrors, in an array that HasErrors walks without allocating.
+    /// It is rebuilt only when a binding is registered.
+    ErrorCells: string list ref array
+    /// The last value of HasErrors that PropertyChanged announced. All copies of the helper share it.
+    HasErrorsAnnounced: bool ref
     PropertyChanged: Event<PropertyChangedEventHandler, PropertyChangedEventArgs>
     ErrorsChanged: DelegateEvent<EventHandler<DataErrorsChangedEventArgs>> }
 
   member x.HasErrors =
     // WPF calls this too often, so don't log https://github.com/elmish/Elmish.Uno/issues/354
-    x.ValidationErrors
-    |> Seq.map (fun (Kvp(_, errors)) -> errors.Value)
-    |> Seq.filter (not << List.isEmpty)
-    |> (not << Seq.isEmpty)
+    // A plain loop: no Seq pipeline, no closure and no enumerator, so a call allocates nothing
+    let cells = x.ErrorCells
+    let mutable i = 0
+    while i < cells.Length && cells[i].Value.IsEmpty do
+      i <- i + 1
+    i < cells.Length
 
   member x.GetErrors name =
     let name = name |> Option.ofObj |> Option.defaultValue "<null>" // entity-level errors are being requested when given null or ""  https://docs.microsoft.com/en-us/dotnet/api/system.componentmodel.inotifydataerrorinfo.geterrors#:~:text=null%20or%20Empty%2C%20to%20retrieve%20entity-level%20errors
@@ -90,32 +98,50 @@ type internal ViewModelHelper<'model, 'msg> =
 
 module internal ViewModelHelper =
 
-  let create getSender args bindings validationErrors = {
-    GetSender = getSender
-    LoggingArgs = args.loggingArgs
-    Model = args.initialModel
-    ValidationErrors = validationErrors
-    Bindings = bindings
-    PropertyChanged = Event<PropertyChangedEventHandler, PropertyChangedEventArgs>()
-    ErrorsChanged = DelegateEvent<EventHandler<DataErrorsChangedEventArgs>>()
-  }
+  let create getSender args bindings validationErrors =
+    let helper = {
+      GetSender = getSender
+      LoggingArgs = args.loggingArgs
+      Model = args.initialModel
+      ValidationErrors = validationErrors
+      ErrorCells = validationErrors |> Seq.map (fun (Kvp (_, errors)) -> errors) |> Seq.toArray
+      HasErrorsAnnounced = ref false
+      Bindings = bindings
+      PropertyChanged = Event<PropertyChangedEventHandler, PropertyChangedEventArgs>()
+      ErrorsChanged = DelegateEvent<EventHandler<DataErrorsChangedEventArgs>>()
+    }
+    // The initial value is what a listener reads on subscribing, so it is not a change
+    helper.HasErrorsAnnounced.Value <- helper.HasErrors
+    helper
 
   let empty getSender args =
     create getSender args Map.empty Map.empty
+
+  /// Registers a binding that is created after the helper: a static view model creates a binding on the first read of its property.
+  let withBinding name binding (errors: string list ref voption) helper =
+    match errors with
+    | ValueNone ->
+      { helper with Bindings = helper.Bindings.Add (name, binding) }
+    | ValueSome errors ->
+      { helper with
+          Bindings = helper.Bindings.Add (name, binding)
+          ValidationErrors = helper.ValidationErrors.Add (name, errors)
+          ErrorCells = Array.append helper.ErrorCells [| errors |] }
 
   let getEventsToRaise newModel helper =
     helper.Bindings
       |> Seq.collect (fun (Kvp (name, binding)) -> Update(helper.LoggingArgs, name).Recursive(helper.Model, newModel, binding))
       |> Seq.toList
 
-  let raiseEvents hadErrors eventsToRaise helper =
+  let private raisePropertyChanged helper name =
+    helper.LoggingArgs.log.LogTrace("[{BindingNameChain}] PropertyChanged {BindingName}", helper.LoggingArgs.nameChain, name)
+    helper.PropertyChanged.Trigger(helper.GetSender (), PropertyChangedEventArgs name)
+
+  let raiseEvents eventsToRaise helper =
     let {
       log = log
       nameChain = nameChain } = helper.LoggingArgs
 
-    let raisePropertyChanged name =
-      log.LogTrace("[{BindingNameChain}] PropertyChanged {BindingName}", nameChain, name)
-      helper.PropertyChanged.Trigger(helper.GetSender (), PropertyChangedEventArgs name)
     let raiseCanExecuteChanged (name: string, cmd: Command) =
       log.LogTrace("[{BindingNameChain}] command CanExecuteChanged {BindingName}", nameChain, name)
       cmd.RaiseCanExecuteChanged ()
@@ -126,11 +152,16 @@ module internal ViewModelHelper =
     eventsToRaise
     |> List.iter (function
       | ErrorsChanged name -> raiseErrorsChanged name
-      | PropertyChanged name -> raisePropertyChanged name
+      | PropertyChanged name -> raisePropertyChanged helper name
       | CanExecuteChanged (name, cmd) -> raiseCanExecuteChanged (name, cmd))
 
-    if hadErrors <> helper.HasErrors then
-      raisePropertyChanged (nameof helper.HasErrors)
+  /// Raises PropertyChanged for HasErrors when the given value differs from the last announced one.
+  /// Both view model classes call it after they update the model and after they register a binding.
+  /// The value is passed in because a ViewModelBase subclass can override HasErrors.
+  let raiseHasErrorsIfChanged hasErrors helper =
+    if helper.HasErrorsAnnounced.Value <> hasErrors then
+      helper.HasErrorsAnnounced.Value <- hasErrors
+      raisePropertyChanged helper (nameof helper.HasErrors)
 
   let getFunctionsForSubModelSelectedItem loggingArgs initializedBindings (name: string) =
     let log = loggingArgs.log
@@ -202,10 +233,10 @@ type DynamicViewModel<'model, 'msg when 'model : not null and 'msg : not null>
     member _.CurrentModel : 'model = helper.Model
 
     member _.UpdateModel (newModel: 'model) : unit =
-      let hadErrors = helper.HasErrors
       let eventsToRaise = ViewModelHelper.getEventsToRaise newModel helper
       helper <- { helper with Model = newModel }
-      ViewModelHelper.raiseEvents hadErrors eventsToRaise helper
+      ViewModelHelper.raiseEvents eventsToRaise helper
+      ViewModelHelper.raiseHasErrorsIfChanged helper.HasErrors helper
 
   member internal _.TryGetMemberCore (name: string, binding: VmBinding<'model, 'msg, objnull>, result: byref<objnull>) =
     try
@@ -398,24 +429,13 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
             | false, _ ->
               let binding = binding name
               let! vmBinding = binding |> initializeBinding helper.Bindings
-              let newBindings = helper.Bindings.Add (name, vmBinding |> MapOutputType.boxVm)
-              let oldValidationErrors = helper.ValidationErrors
-              let newValidationErrors =
-                FirstValidationErrors().Recursive(vmBinding)
-                |> ValueOption.map (fun errorList -> helper.ValidationErrors.Add (name, errorList))
-                |> ValueOption.defaultValue helper.ValidationErrors
-              let hadErrors = helper.HasErrors
-              helper <-
-                { helper with
-                    Bindings = newBindings
-                    ValidationErrors = newValidationErrors }
-              let hasErrors = helper.HasErrors
-              if hasErrors <> hadErrors then
-                // We use hasErrors instead of hadErrors because
-                // we already raise the HasErrors property changed, so we don't need to raise it again
-                ViewModelHelper.raiseEvents hasErrors [PropertyChanged (nameof vm.HasErrors)] helper
-              if oldValidationErrors.TryFind name <> newValidationErrors.TryFind name then
-                ViewModelHelper.raiseEvents hasErrors [ErrorsChanged name] helper
+              let errors = FirstValidationErrors().Recursive(vmBinding)
+              helper <- helper |> ViewModelHelper.withBinding name (vmBinding |> MapOutputType.boxVm) errors
+              // A binding that has no errors has nothing to announce; one that has errors is new to the listeners
+              match errors with
+              | ValueSome errors when not errors.Value.IsEmpty -> ViewModelHelper.raiseEvents [ErrorsChanged name] helper
+              | _ -> ()
+              ViewModelHelper.raiseHasErrorsIfChanged vm.HasErrors helper
               return vmBinding
           }
           return Get(nameChain).Recursive(helper.Model, vmBinding)
@@ -471,11 +491,12 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   interface IViewModel<'model, 'msg> with
     member _.CurrentModel = helper.Model
 
-    member _.UpdateModel(newModel: 'model) =
-      let hadErrors = helper.HasErrors
+    member vm.UpdateModel(newModel: 'model) =
       let eventsToRaise = ViewModelHelper.getEventsToRaise newModel helper
       helper <- { helper with Model = newModel }
-      ViewModelHelper.raiseEvents hadErrors eventsToRaise helper
+      ViewModelHelper.raiseEvents eventsToRaise helper
+      // A subclass can override HasErrors, so read the property and not the helper
+      ViewModelHelper.raiseHasErrorsIfChanged vm.HasErrors helper
 
   interface INotifyPropertyChanged with
 #nowarn 3261 // Nullness warning
@@ -488,5 +509,6 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
     [<CLIEvent>]
     member _.ErrorsChanged = (helper :> INotifyDataErrorInfo).ErrorsChanged
 #warnon 3261 // Nullness warning
-    member _.HasErrors = helper.HasErrors
+    // The property and not the helper: a subclass can override HasErrors
+    member vm.HasErrors = vm.HasErrors
     member _.GetErrors name = helper.GetErrors name
