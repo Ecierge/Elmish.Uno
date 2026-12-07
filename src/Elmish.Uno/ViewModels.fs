@@ -83,8 +83,8 @@ type internal ViewModelHelper<'model, 'msg> =
     /// </summary>
     ErrorCells: string list ref array
     /// One check per sub-model binding that is marked to count the errors of its child view models.
-    /// A check takes the current model and reads the current children, so it is rebuilt only when a binding is registered.
-    ChildChecks: ('model -> bool) array
+    /// A check reads the current children, so the array is rebuilt only when a binding is registered.
+    ChildChecks: ChildErrorsCheck<'model> array
     /// <summary>
     /// The last value of <see cref="HasErrors"/> that <see cref="INotifyPropertyChanged.PropertyChanged"/> announced.
     /// All copies of the helper share it.
@@ -110,7 +110,7 @@ type internal ViewModelHelper<'model, 'msg> =
     else
       let checks = x.ChildChecks
       let mutable j = 0
-      while j < checks.Length && not (checks[j] x.Model) do
+      while j < checks.Length && not (checks[j].Counted && checks[j].AnyChildHasErrors ()) do
         j <- j + 1
       j < checks.Length
 
@@ -139,6 +139,10 @@ type internal ViewModelHelper<'model, 'msg> =
 
 module internal ViewModelHelper =
 
+  let private evaluateCounts model (checks: ChildErrorsCheck<'model> array) =
+    for check in checks do
+      check.Counted <- check.Counts model
+
   let create getSender args bindings validationErrors childChecks =
     let helper = {
       GetSender = getSender
@@ -153,6 +157,7 @@ module internal ViewModelHelper =
       PropertyChanged = Event<PropertyChangedEventHandler, PropertyChangedEventArgs>()
       ErrorsChanged = DelegateEvent<EventHandler<DataErrorsChangedEventArgs>>()
     }
+    evaluateCounts args.initialModel childChecks
     // The initial value is what a listener reads on subscribing, so it is not a change
     helper.HasErrorsAnnounced.Value <- helper.HasErrors
     helper
@@ -161,7 +166,7 @@ module internal ViewModelHelper =
     create getSender args Map.empty Map.empty Array.empty
 
   /// Registers a binding that is created after the helper: a static view model creates a binding on the first read of its property.
-  let withBinding name binding (errors: string list ref voption) (childCheck: ('model -> bool) voption) helper =
+  let withBinding name binding (errors: string list ref voption) (childCheck: ChildErrorsCheck<'model> voption) helper =
     let helper = { helper with Bindings = helper.Bindings.Add (name, binding) }
     let helper =
       match errors with
@@ -171,8 +176,15 @@ module internal ViewModelHelper =
             ErrorCells = [| yield! helper.ErrorCells; yield errors |] }
       | ValueNone -> helper
     match childCheck with
-    | ValueSome check -> { helper with ChildChecks = Array.append helper.ChildChecks [| check |] }
+    | ValueSome check ->
+      check.Counted <- check.Counts helper.Model
+      { helper with ChildChecks = Array.append helper.ChildChecks [| check |] }
     | ValueNone -> helper
+
+  /// Gives the helper the new model. The checks of the children evaluate their predicates here and not on every read of HasErrors.
+  let withModel newModel helper =
+    evaluateCounts newModel helper.ChildChecks
+    { helper with Model = newModel }
 
   let getEventsToRaise newModel helper =
     helper.Bindings
@@ -272,7 +284,7 @@ type DynamicViewModel<'model, 'msg when 'model : not null and 'msg : not null>
 
     let bindingDict = Dictionary<string, VmBinding<'model, 'msg, objnull>>(bindings.Length)
     let validationDict = Dictionary<string, string list ref>()
-    let childCheckList = ResizeArray<'model -> bool>()
+    let childCheckList = ResizeArray<ChildErrorsCheck<'model>>()
 
     let sortedBindings =
       bindings
@@ -317,7 +329,7 @@ type DynamicViewModel<'model, 'msg when 'model : not null and 'msg : not null>
       childErrors.Suspended <- true
       try
         let eventsToRaise = ViewModelHelper.getEventsToRaise newModel helper
-        helper <- { helper with Model = newModel }
+        helper <- helper |> ViewModelHelper.withModel newModel
         ViewModelHelper.raiseEvents eventsToRaise helper
         ViewModelHelper.raiseHasErrorsIfChanged helper.HasErrors helper
       finally
@@ -631,7 +643,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
         let eventsToRaise =
           ViewModelHelper.getEventsToRaise newModel helper
           |> Seq.filter ((<>) (PropertyChanged (nameof vm.HasErrors)))
-        helper <- { helper with Model = newModel }
+        helper <- helper |> ViewModelHelper.withModel newModel
         ViewModelHelper.raiseEvents eventsToRaise helper
         ViewModelHelper.raiseHasErrorsAfterUpdate hadErrors announcementsCountBefore vm.HasErrors helper
       finally
