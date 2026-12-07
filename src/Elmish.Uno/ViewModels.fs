@@ -54,14 +54,24 @@ type internal ViewModelHelper<'model, 'msg> =
     LoggingArgs: LoggingViewModelArgs
     Model: 'model
     Bindings: Map<string, VmBinding<'model, 'msg, objnull>>
-    /// The errors of the validated bindings by binding name. GetErrors reads them.
+    /// <summary>
+    /// The errors of the validated bindings by binding name. <see cref="GetErrors"/> reads them.
+    /// </summary>
     ValidationErrors: Map<string, string list ref>
-    /// The same error cells as in ValidationErrors, in an array that HasErrors walks without allocating.
+    /// <summary>
+    /// The same error cells as in <see cref="ValidationErrors"/>, in an array that <see cref="HasErrors"/> walks without allocating.
     /// It is rebuilt only when a binding is registered.
+    /// </summary>
     ErrorCells: string list ref array
-    /// The last value of HasErrors that PropertyChanged announced. All copies of the helper share it.
+    /// <summary>
+    /// The last value of <see cref="HasErrors"/> that <see cref="INotifyPropertyChanged.PropertyChanged"/> announced.
+    /// All copies of the helper share it.
+    /// </summary>
     HasErrorsAnnounced: bool ref
-    /// How many times PropertyChanged announced HasErrors. All copies of the helper share it.
+    /// <summary>
+    /// How many times <see cref="INotifyPropertyChanged.PropertyChanged"/> announced <see cref="HasErrors"/>.
+    /// All copies of the helper share it.
+    /// </summary>
     HasErrorsAnnouncements: int ref
     PropertyChanged: Event<PropertyChangedEventHandler, PropertyChangedEventArgs>
     ErrorsChanged: DelegateEvent<EventHandler<DataErrorsChangedEventArgs>> }
@@ -169,16 +179,20 @@ module internal ViewModelHelper =
     recordHasErrorsAnnouncement hasErrors helper
     raisePropertyChanged helper (nameof helper.HasErrors)
 
-  /// Raises PropertyChanged for HasErrors when the given value differs from the last announced one.
-  /// The view model classes call it when a binding is registered and, for a DynamicViewModel, after an update of the model.
-  /// The value is passed in because a ViewModelBase subclass can override HasErrors.
+  /// <summary>
+  /// Raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for <see cref="ViewModelHelper.HasErrors"/> when the given value differs from the last announced one.
+  /// The view model classes call it when a binding is registered and, for a <see cref="DynamicViewModel"/>, after an update of the model.
+  /// The value is passed in because a <see cref="ViewModelBase"/> subclass can override <see cref="ViewModelBase.HasErrors"/>.
+  /// </summary>
   let raiseHasErrorsIfChanged hasErrors helper =
     if helper.HasErrorsAnnounced.Value <> hasErrors then
       announceHasErrors hasErrors helper
 
-  /// As raiseHasErrorsIfChanged, after an update of the model. When the update announced nothing yet, it also raises
-  /// when the value differs from the one before the update: the base class cannot read an override of HasErrors
-  /// in its constructor, so an override can be true although nothing announced it.
+  /// <summary>
+  /// As <see cref="raiseHasErrorsIfChanged"/>, after an update of the model. When the update announced nothing yet, it also raises
+  /// when the value differs from the one before the update: the base class cannot read an override of <see cref="ViewModelBase.HasErrors"/>
+  /// in its constructor, so an override can be <see langword="true"/> although nothing announced it.
+  /// </summary>
   let raiseHasErrorsAfterUpdate hadErrors announcementsBefore hasErrors helper =
     if hasErrors <> helper.HasErrorsAnnounced.Value
        || (helper.HasErrorsAnnouncements.Value = announcementsBefore && hasErrors <> hadErrors) then

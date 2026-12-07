@@ -116,7 +116,9 @@ type internal ValidatedVm(model: int) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
-/// <summary>A static view model that overrides <see cref="ViewModelBase.HasErrors"/> to add a condition that the model does not hold.</summary>
+/// <summary>
+/// A static view model that overrides <see cref="ViewModelBase.HasErrors"/> to add a condition that the model does not hold.
+/// </summary>
 type internal OverridingVm(model: int) =
   inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
 
@@ -126,7 +128,9 @@ type internal OverridingVm(model: int) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
-/// <summary>A static view model whose <see cref="ViewModelBase.HasErrors"/> adds a rule on the model, so that it can be true before anything announced it.</summary>
+/// <summary>
+/// A static view model whose <see cref="ViewModelBase.HasErrors"/> adds a rule on the model, so that it can be <see langword="true"/> before anything announced it.
+/// </summary>
 type internal RuleOverridingVm(model: int) =
   inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
 
