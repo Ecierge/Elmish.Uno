@@ -1509,6 +1509,19 @@ module SubModelErrors =
     test <@ allocatedWithoutErrors = 0L @>
 
 
+  [<Fact>]
+  let ``HasErrors must not allocate when the marker is below addLazy or alterMsgStream`` () =
+    // The model is an int, so reading it through the Get of such a layer would box it
+    let counted = optionalChild "Child" |> Binding.addSubModelErrors
+    for binding in [ counted |> Binding.addLazy (=); counted |> Binding.alterMsgStream id ] do
+      let vm = TestVm(-1, binding) :> INotifyDataErrorInfo
+
+      let allocated = allocatedBytes (fun () -> for _ in 1 .. 1000 do vm.HasErrors |> ignore)
+
+      test <@ vm.HasErrors @>
+      test <@ allocated = 0L @>
+
+
 module SubModelSelectedItem =
 
 

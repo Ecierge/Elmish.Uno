@@ -449,6 +449,17 @@ type FuncsFromSubModelSeqKeyed() =
     | AlterMsgStream b -> this.Recursive b.Binding
 
 
+/// The check of a sub-model binding that is marked to count the errors of its child view models.
+type ChildErrorsCheck<'model> =
+  { /// Tells whether the errors of the children count for a model of the view model.
+    Counts: 'model -> bool
+    /// Tells whether any child view model that the binding currently holds has errors.
+    AnyChildHasErrors: unit -> bool
+    /// What Counts returned for the current model; the view model sets it when its model changes.
+    /// HasErrors does not call Counts: below a Lazy or AlterMsgStream layer that boxes a struct model on every read.
+    mutable Counted: bool }
+
+
 /// Finds the children of a sub-model binding that count in HasErrors and builds the check that tells whether the binding contributes errors to its view model.
 type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
 
@@ -471,6 +482,12 @@ type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
     // Other collections have no index. A lazy sequence is not a collection and is not read, because reading it can create view models
     | :? System.Collections.Generic.IReadOnlyCollection<obj> as vms -> Seq.exists isViewModelWithErrors vms
     | _ -> false
+
+  // Counts of a marker below a Lazy or AlterMsgStream layer takes the model of that layer
+  let belowLayer (get: 'model -> 'layerModel) (check: ChildErrorsCheck<'layerModel>) : ChildErrorsCheck<'model> =
+    { Counts = get >> check.Counts
+      AnyChildHasErrors = check.AnyChildHasErrors
+      Counted = false }
 
   let anyHasErrors (vms: CollectionTarget<'vm, 'vmCollection>) () =
     // A loop over GetLength and GetAt: an enumerator would allocate on every read of HasErrors
@@ -497,22 +514,25 @@ type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
     | Cmd _
     | SubModelSelectedItem _ -> ValueNone
 
-  /// The check of the binding for the model of its view model: ValueNone when the binding has no marker for sub-model errors.
+  /// The check of the binding: ValueNone when the binding has no marker for sub-model errors.
   /// The check reads the current children on every call, so it never needs to be rebuilt when children come and go.
-  member this.Recursive<'model, 'msg, 't>(binding: VmBinding<'model, 'msg, 't>) : ('model -> bool) voption =
+  member this.Recursive<'model, 'msg, 't>(binding: VmBinding<'model, 'msg, 't>) : ChildErrorsCheck<'model> voption =
     match binding with
     | BaseVmBinding _ -> ValueNone
     | Cached b -> this.Recursive b.Binding
     | Validatation b -> this.Recursive b.Binding
-    // Counts of a marker below Lazy or AlterMsgStream takes the model of that layer
-    | Lazy b -> this.Recursive<objnull, objnull, 't> b.Binding |> ValueOption.map (fun check -> b.Get >> check)
-    | AlterMsgStream b -> this.Recursive<objnull, objnull, 't> b.Binding |> ValueOption.map (fun check -> b.Get >> check)
+    | Lazy b -> this.Recursive<objnull, objnull, 't> b.Binding |> ValueOption.map (belowLayer b.Get)
+    | AlterMsgStream b -> this.Recursive<objnull, objnull, 't> b.Binding |> ValueOption.map (belowLayer b.Get)
     | SubModelErrors b ->
       match this.Recursive b.Binding with
-      | ValueSome inner -> ValueSome (fun model -> b.Counts model && inner model)
+      | ValueSome inner ->
+        ValueSome ({ Counts = (fun model -> b.Counts model && inner.Counts model)
+                     AnyChildHasErrors = inner.AnyChildHasErrors
+                     Counted = false } : ChildErrorsCheck<'model>)
       | ValueNone ->
         match this.ChildrenOf b.Binding with
-        | ValueSome anyChildHasErrors -> ValueSome (fun model -> b.Counts model && anyChildHasErrors ())
+        | ValueSome anyChildHasErrors ->
+          ValueSome ({ Counts = b.Counts; AnyChildHasErrors = anyChildHasErrors; Counted = false } : ChildErrorsCheck<'model>)
         | ValueNone ->
           loggingArgs.log.LogError("[{BindingNameChain}] Binding {BindingName} is marked to count the errors of its child view models, but it creates none. The marker is ignored.", loggingArgs.nameChain, name)
           ValueNone

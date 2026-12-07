@@ -96,7 +96,10 @@ module Binding =
   ///   Use it where the children that do not apply to the model are still alive, for example a tab for each type of an entity
   ///   of which only the selected one is relevant.
   /// </summary>
-  /// <param name="counts">Returns whether the errors of the children count for the given model.</param>
+  /// <param name="counts">
+  ///   Returns whether the errors of the children count for the given model.
+  ///   The view model calls it when its model changes and not on every read of <c>HasErrors</c>.
+  /// </param>
   /// <param name="binding">The sub-model binding whose children's errors count.</param>
   let addSubModelErrorsWhen (counts: 'model -> bool) (binding: Binding<'model, 'msg, 't>) : Binding<'model, 'msg, 't> =
     binding
