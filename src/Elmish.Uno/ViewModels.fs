@@ -155,13 +155,22 @@ module internal ViewModelHelper =
       | PropertyChanged name -> raisePropertyChanged helper name
       | CanExecuteChanged (name, cmd) -> raiseCanExecuteChanged (name, cmd))
 
+  let private announceHasErrors hasErrors helper =
+    helper.HasErrorsAnnounced.Value <- hasErrors
+    raisePropertyChanged helper (nameof helper.HasErrors)
+
   /// Raises PropertyChanged for HasErrors when the given value differs from the last announced one.
-  /// Both view model classes call it after they update the model and after they register a binding.
+  /// The view model classes call it when a binding is registered and, for a DynamicViewModel, after an update of the model.
   /// The value is passed in because a ViewModelBase subclass can override HasErrors.
   let raiseHasErrorsIfChanged hasErrors helper =
     if helper.HasErrorsAnnounced.Value <> hasErrors then
-      helper.HasErrorsAnnounced.Value <- hasErrors
-      raisePropertyChanged helper (nameof helper.HasErrors)
+      announceHasErrors hasErrors helper
+
+  /// As raiseHasErrorsIfChanged, after an update of the model: it also raises when the value differs from the one before the update.
+  /// The base class cannot read an override of HasErrors in its constructor, so an override can be true although nothing announced it.
+  let raiseHasErrorsAfterUpdate hadErrors hasErrors helper =
+    if hasErrors <> hadErrors || hasErrors <> helper.HasErrorsAnnounced.Value then
+      announceHasErrors hasErrors helper
 
   let getFunctionsForSubModelSelectedItem loggingArgs initializedBindings (name: string) =
     let log = loggingArgs.log
@@ -492,11 +501,12 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
     member _.CurrentModel = helper.Model
 
     member vm.UpdateModel(newModel: 'model) =
+      // A subclass can override HasErrors, so read the property and not the helper
+      let hadErrors = vm.HasErrors
       let eventsToRaise = ViewModelHelper.getEventsToRaise newModel helper
       helper <- { helper with Model = newModel }
       ViewModelHelper.raiseEvents eventsToRaise helper
-      // A subclass can override HasErrors, so read the property and not the helper
-      ViewModelHelper.raiseHasErrorsIfChanged vm.HasErrors helper
+      ViewModelHelper.raiseHasErrorsAfterUpdate hadErrors vm.HasErrors helper
 
   interface INotifyPropertyChanged with
 #nowarn 3261 // Nullness warning

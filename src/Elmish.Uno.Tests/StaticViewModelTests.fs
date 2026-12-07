@@ -126,6 +126,14 @@ type internal OverridingVm(model: int) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// A static view model whose HasErrors adds a rule on the model, so that it can be true before anything announced it.
+type internal RuleOverridingVm(model: int) =
+  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  override vm.HasErrors = base.HasErrors || (vm :> IViewModel<int, string>).CurrentModel < 0
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
 [<AutoOpen>]
 module Helpers =
 
@@ -506,3 +514,17 @@ module Validation =
 
     test <@ allocatedWithErrors = 0L @>
     test <@ allocatedWithoutErrors = 0L @>
+
+
+  [<Fact>]
+  let ``when the overriding value of HasErrors is true from the start and an update makes it false, must trigger PC on HasErrors once`` () =
+    let vm = RuleOverridingVm(-1)
+    let events = EventCounter vm
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors @>
+
+    vm.UpdateModel 1
+
+    test <@ vm'.HasErrors = false @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
