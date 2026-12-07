@@ -280,7 +280,7 @@ module twoWayOpt =
 
     [<Property>]
     let ``when final set receives null, original get receives None`` (m: int) =
-      let set (p: string option) (m: int) = p |> Option.map ((+) (string m)) |> ValueOption.ofOption
+      let set (p: string option) (m: int) = p, m
       let d = Binding.twoWayOpt((fun _ -> Some ""), setWithModel = set) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None m @>
@@ -316,7 +316,7 @@ module twoWayOpt =
 
     [<Property>]
     let ``when final set receives null, original get receives ValueNone`` (m: int) =
-      let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
+      let set (p: string voption) (m: int) = p, m
       let d = Binding.twoWayOpt((fun _ -> ValueSome ""), set) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone m @>
@@ -352,7 +352,7 @@ module twoWayOpt =
 
     [<Property>]
     let ``when final set receives null, original get receives None`` (m: int) =
-      let set (p: string option) = p |> Option.map ((+) (string m)) |> ValueOption.ofOption
+      let set (p: string option) = p, m
       let d = Binding.twoWayOpt((fun _ -> Some ""), set) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None @>
@@ -388,7 +388,7 @@ module twoWayOpt =
 
     [<Property>]
     let ``when final set receives null, original get receives ValueNone`` (m: int) =
-      let set (p: string voption) = p |> ValueOption.map ((+) (string m))
+      let set (p: string voption) = p, m
       let d = Binding.twoWayOpt((fun _ -> ValueSome ""), set) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone @>
@@ -621,7 +621,7 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``when final set receives null, original get receives ValueNone`` (m: int) =
-      let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
+      let set (p: string voption) (m: int) = p, m
       let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> _ voption)) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone m @>
@@ -664,7 +664,7 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``when final set receives null, original get receives ValueNone`` (m: int) =
-      let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
+      let set (p: string voption) (m: int) = p, m
       let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> _ option)) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone m @>
@@ -708,7 +708,7 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``when final set receives null, original get receives ValueNone`` (m: int) =
-      let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
+      let set (p: string voption) (m: int) = p, m
       let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone m @>
@@ -763,7 +763,7 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``when final set receives null, original get receives None`` (m: int) =
-      let set (p: string option) (m: int) = p |> Option.map ((+) (string m)) |> ValueOption.ofOption
+      let set (p: string option) (m: int) = p, m
       let d = Binding.twoWayOptValidate((fun _ -> Some ""), setWithModel = set, validate = (fail: _ -> _ voption)) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None m @>
@@ -807,7 +807,7 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``when final set receives null, original get receives None`` (m: int) =
-      let set (p: string option) (m: int) = p |> Option.map ((+) (string m)) |> ValueOption.ofOption
+      let set (p: string option) (m: int) = p, m
       let d = Binding.twoWayOptValidate((fun _ -> Some ""), setWithModel = set, validate = (fail: _ -> _ option)) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None m @>
@@ -851,7 +851,7 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``when final set receives null, original get receives None`` (m: int) =
-      let set (p: string option) (m: int) = p |> Option.map ((+) (string m)) |> ValueOption.ofOption
+      let set (p: string option) (m: int) = p, m
       let d = Binding.twoWayOptValidate((fun _ -> Some ""), setWithModel = set, validate = (fail: _ -> Result<_,_>)) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None m @>
@@ -907,7 +907,7 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``when final set receives null, original get receives ValueNone`` (m: int) =
-      let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
+      let set (p: string voption) = p, m
       let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> _ voption)) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone @>
@@ -951,7 +951,7 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``when final set receives null, original get receives ValueNone`` (m: int) =
-      let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
+      let set (p: string voption) = p, m
       let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> _ option)) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone @>
@@ -995,7 +995,7 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``when final set receives null, original get receives ValueNone`` (m: int) =
-      let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
+      let set (p: string voption) = p, m
       let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone @>
@@ -1051,7 +1051,7 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``when final set receives null, original get receives None`` (m: int) =
-      let set (p: string option) = p |> Option.map (fun x -> x + x) |> ValueOption.ofOption
+      let set (p: string option) = p, m
       let d = Binding.twoWayOptValidate((fun _ -> Some ""), set, (fail: _ -> _ voption)) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None @>
@@ -1095,7 +1095,7 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``when final set receives null, original get receives None`` (m: int) =
-      let set (p: string option) = p |> Option.map (fun x -> x + x) |> ValueOption.ofOption
+      let set (p: string option) = p, m
       let d = Binding.twoWayOptValidate((fun _ -> Some ""), set, (fail: _ -> _ option)) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None @>
@@ -1139,7 +1139,7 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``when final set receives null, original get receives None`` (m: int) =
-      let set (p: string option) = p |> Option.map (fun x -> x + x) |> ValueOption.ofOption
+      let set (p: string option) = p, m
       let d = Binding.twoWayOptValidate((fun _ -> Some ""), set, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
       test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None @>
