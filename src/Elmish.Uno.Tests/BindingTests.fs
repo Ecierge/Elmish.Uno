@@ -401,29 +401,20 @@ module twoWayValidate =
   module setModel_validateVoption =
 
 
-    //[<Fact>]
-    //let ``final get returns value from original get`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``final get returns value from original get`` (x: int) =
+      let get = string<int>
+      let d = Binding.twoWayValidate(get, fail2, (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let get = string<int>
-    //    let d = Binding.twoWayValidate(get, fail2, (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = get x @>
-    //  }
+      test <@ d.Get x |> unbox = get x @>
 
 
-    //[<Fact>]
-    //let ``final set returns value from original set`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``final set returns value from original set`` (m: int) (p: string) =
+      let set (p: string) (m: int) = p + string m
+      let d = Binding.twoWayValidate((fun _ -> ""), set, (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let set (p: string) (m: int) = p + string m
-    //    let d = Binding.twoWayValidate(fail, set, (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ d.Set (p :> objnull) m |> unbox = set p m @>
-    //  }
+      test <@ d.Set (p :> objnull) m |> unbox = set p m @>
 
 
     [<Property>]
@@ -438,29 +429,20 @@ module twoWayValidate =
   module setModel_validateOption =
 
 
-    //[<Fact>]
-    //let ``final get returns value from original get`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``final get returns value from original get`` (x: int) =
+      let get = string<int>
+      let d = Binding.twoWayValidate(get, fail2, (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let get = string<int>
-    //    let d = Binding.twoWayValidate(get, fail2, (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = get x @>
-    //  }
+      test <@ d.Get x |> unbox = get x @>
 
 
-    //[<Fact>]
-    //let ``final set returns value from original set`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``final set returns value from original set`` (m: int) (p: string) =
+      let set (p: string) (m: int) = p + string m
+      let d = Binding.twoWayValidate((fun _ -> ""), set, (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let set (p: string) (m: int) = p + string m
-    //    let d = Binding.twoWayValidate(fail, set, (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ d.Set (p :> objnull) m |> unbox = set p m @>
-    //  }
+      test <@ d.Set (p :> objnull) m |> unbox = set p m @>
 
 
     [<Property>]
@@ -475,29 +457,20 @@ module twoWayValidate =
   module setModel_validateResult =
 
 
-    //[<Fact>]
-    //let ``final get returns value from original get`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``final get returns value from original get`` (x: int) =
+      let get = string<int>
+      let d = Binding.twoWayValidate(get, fail2, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let get = string<int>
-    //    let d = Binding.twoWayValidate(get, fail2, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = get x @>
-    //  }
+      test <@ d.Get x |> unbox = get x @>
 
 
-    //[<Fact>]
-    //let ``final set returns value from original set`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``final set returns value from original set`` (m: int) (p: string) =
+      let set (p: string) (m: int) = p + string m
+      let d = Binding.twoWayValidate((fun _ -> ""), set, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let set (p: string) (m: int) = p + string m
-    //    let d = Binding.twoWayValidate(fail, set, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ d.Set (p :> objnull) m |> unbox = set p m @>
-    //  }
+      test <@ d.Set (p :> objnull) m |> unbox = set p m @>
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
@@ -511,29 +484,20 @@ module twoWayValidate =
   module noSetModel_validateVoption =
 
 
-    //[<Fact>]
-    //let ``final get returns value from original get`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``final get returns value from original get`` (x: int) =
+      let get = string<int>
+      let d = Binding.twoWayValidate(get, (fail: string -> int), (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let get = string<int>
-    //    let d = Binding.twoWayValidate(get, (fail: string -> int), (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = get x @>
-    //  }
+      test <@ d.Get x |> unbox = get x @>
 
 
-    //[<Fact>]
-    //let ``final set returns value from original set`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``final set returns value from original set`` (m: int) (p: string) =
+      let set (p: string) = p + p
+      let d = Binding.twoWayValidate((fun _ -> ""), set, (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let set (p: string) = p + p
-    //    let d = Binding.twoWayValidate(fail, set, (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ d.Set (p :> objnull) m |> unbox = set p @>
-    //  }
+      test <@ d.Set (p :> objnull) m |> unbox = set p @>
 
 
     [<Property>]
@@ -548,29 +512,20 @@ module twoWayValidate =
   module noSetModel_validateOption =
 
 
-    //[<Fact>]
-    //let ``final get returns value from original get`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``final get returns value from original get`` (x: int) =
+      let get = string<int>
+      let d = Binding.twoWayValidate(get, (fail: string -> int), (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let get = string<int>
-    //    let d = Binding.twoWayValidate(get, (fail: string -> int), (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = get x @>
-    //  }
+      test <@ d.Get x |> unbox = get x @>
 
 
-    //[<Fact>]
-    //let ``final set returns value from original set`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``final set returns value from original set`` (m: int) (p: string) =
+      let set (p: string) = p + p
+      let d = Binding.twoWayValidate((fun _ -> ""), set, (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let set (p: string) = p + p
-    //    let d = Binding.twoWayValidate(fail, set, (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ d.Set (p :> objnull) m |> unbox = set p @>
-    //  }
+      test <@ d.Set (p :> objnull) m |> unbox = set p @>
 
 
     [<Property>]
@@ -585,29 +540,20 @@ module twoWayValidate =
   module noSetModel_validateResult =
 
 
-    //[<Fact>]
-    //let ``final get returns value from original get`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``final get returns value from original get`` (x: int) =
+      let get = string<int>
+      let d = Binding.twoWayValidate(get, (fail: string -> int), (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let get = string<int>
-    //    let d = Binding.twoWayValidate(get, (fail: string -> int), (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = get x @>
-    //  }
+      test <@ d.Get x |> unbox = get x @>
 
 
-    //[<Fact>]
-    //let ``final set returns value from original set`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``final set returns value from original set`` (m: int) (p: string) =
+      let set (p: string) = p + p
+      let d = Binding.twoWayValidate((fun _ -> ""), set, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let set (p: string) = p + p
-    //    let d = Binding.twoWayValidate(fail, set, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ d.Set (p :> objnull) m |> unbox = set p @>
-    //  }
+      test <@ d.Set (p :> objnull) m |> unbox = set p @>
 
 
     [<Property>]
@@ -625,53 +571,36 @@ module twoWayOptValidate =
   module voption_setModel_validateVoption =
 
 
-    //[<Fact>]
-    //let ``when original get returns ValueSome, final get returns the inner value`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns ValueSome, final get returns the inner value`` (x: int) =
+      let get = string >> ValueSome
+      let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let get = string >> ValueSome
-    //    let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = (get x).Value @>
-    //  }
+      test <@ d.Get x |> unbox = (get x).Value @>
 
 
-    //[<Fact>]
-    //let ``when original get returns ValueNone, final get returns null`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns ValueNone, final get returns null`` (x: int) =
+      let get _ = ValueNone
+      let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let get _ = ValueNone
-    //    let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ isNull (d.Get x) @>
-    //  }
+      test <@ isNull (d.Get x) @>
 
 
-    //[<Fact>]
-    //let ``when final set receives a non-null value, original get receives ValueSome`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``when final set receives a non-null value, original get receives ValueSome`` (m: int) (p: string) =
+      let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
+      let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ d.Set (p :> objnull) m |> unbox = set (ValueSome p) m @>
-    //  }
+      test <@ d.Set (p :> objnull) m |> unbox = set (ValueSome p) m @>
 
 
-    //[<Fact>]
-    //let ``when final set receives null, original get receives ValueNone`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
+    [<Property>]
+    let ``when final set receives null, original get receives ValueNone`` (m: int) =
+      let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
+      let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone m @>
-    //  }
+      test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone m @>
 
 
     [<Property>]
@@ -686,52 +615,35 @@ module twoWayOptValidate =
   module voption_setModel_validateOption =
 
 
-    //[<Fact>]
-    //let ``when original get returns ValueSome, final get returns the inner value`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns ValueSome, final get returns the inner value`` (x: int) =
+      let get = string >> ValueSome
+      let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let get = string >> ValueSome
-    //    let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = (get x).Value @>
-    //  }
+      test <@ d.Get x |> unbox = (get x).Value @>
 
 
-    //[<Fact>]
-    //let ``when original get returns ValueNone, final get returns null`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns ValueNone, final get returns null`` (x: int) =
+      let get _ = ValueNone
+      let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let get _ = ValueNone
-    //    let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ isNull (d.Get x) @>
-    //  }
+      test <@ isNull (d.Get x) @>
 
 
-    //[<Fact>]
-    //let ``when final set receives a non-null value, original get receives ValueSome`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``when final set receives a non-null value, original get receives ValueSome`` (m: int) (p: string) =
+      let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
+      let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ option)) |> getValidationData
+      test <@ d.Set (p :> objnull) m |> unbox = set (ValueSome p) m @>
 
-    //    test <@ d.Set (p :> objnull) m |> unbox = set (ValueSome p) m @>
-    //  }
+    [<Property>]
+    let ``when final set receives null, original get receives ValueNone`` (m: int) =
+      let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
+      let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> _ option)) |> getTwoWayData
 
-    //[<Fact>]
-    //let ``when final set receives null, original get receives ValueNone`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-
-    //    let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone m @>
-    //  }
+      test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone m @>
 
 
     [<Property>]
@@ -746,53 +658,36 @@ module twoWayOptValidate =
   module voption_setModel_validateResult =
 
 
-    //[<Fact>]
-    //let ``when original get returns ValueSome, final get returns the inner value`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns ValueSome, final get returns the inner value`` (x: int) =
+      let get = string >> ValueSome
+      let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let get = string >> ValueSome
-    //    let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = (get x).Value @>
-    //  }
+      test <@ d.Get x |> unbox = (get x).Value @>
 
 
-    //[<Fact>]
-    //let ``when original get returns ValueNone, final get returns null`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns ValueNone, final get returns null`` (x: int) =
+      let get _ = ValueNone
+      let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let get _ = ValueNone
-    //    let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ isNull (d.Get x) @>
-    //  }
+      test <@ isNull (d.Get x) @>
 
 
-    //[<Fact>]
-    //let ``when final set receives a non-null value, original get receives ValueSome`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``when final set receives a non-null value, original get receives ValueSome`` (m: int) (p: string) =
+      let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
+      let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ d.Set (p :> objnull) m |> unbox = set (ValueSome p) m @>
-    //  }
+      test <@ d.Set (p :> objnull) m |> unbox = set (ValueSome p) m @>
 
 
-    //[<Fact>]
-    //let ``when final set receives null, original get receives ValueNone`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
+    [<Property>]
+    let ``when final set receives null, original get receives ValueNone`` (m: int) =
+      let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
+      let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone m @>
-    //  }
+      test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone m @>
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
@@ -806,53 +701,36 @@ module twoWayOptValidate =
   module option_setModel_validateVoption =
 
 
-    //[<Fact>]
-    //let ``when original get returns Some, final get returns the inner value`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns Some, final get returns the inner value`` (x: int) =
+      let get = string >> Some
+      let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let get = string >> Some
-    //    let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = (get x).Value @>
-    //  }
+      test <@ d.Get x |> unbox = (get x).Value @>
 
 
-    //[<Fact>]
-    //let ``when original get returns None, final get returns null`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns None, final get returns null`` (x: int) =
+      let get _ = None
+      let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let get _ = None
-    //    let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ isNull (d.Get x) @>
-    //  }
+      test <@ isNull (d.Get x) @>
 
 
-    //[<Fact>]
-    //let ``when final set receives a non-null value, original get receives Some`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``when final set receives a non-null value, original get receives Some`` (m: int) (p: string) =
+      let set (p: string option) (m: int) = p |> Option.map ((+) (string m)) |> ValueOption.ofOption
+      let d = Binding.twoWayOptValidate((fun _ -> Some ""), setWithModel = set, validate = (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let set (p: string option) (m: int) = p |> Option.map ((+) (string m))
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ d.Set (p :> objnull) m |> unbox = set (Some p) m @>
-    //  }
+      test <@ d.Set (p :> objnull) m |> unbox = set (Some p) m @>
 
 
-    //[<Fact>]
-    //let ``when final set receives null, original get receives None`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
+    [<Property>]
+    let ``when final set receives null, original get receives None`` (m: int) =
+      let set (p: string option) (m: int) = p |> Option.map ((+) (string m)) |> ValueOption.ofOption
+      let d = Binding.twoWayOptValidate((fun _ -> Some ""), setWithModel = set, validate = (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let set (p: string option) (m: int) = p |> Option.map ((+) (string m))
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None m @>
-    //  }
+      test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None m @>
 
 
     [<Property>]
@@ -867,53 +745,36 @@ module twoWayOptValidate =
   module option_setModel_validateOption =
 
 
-    //[<Fact>]
-    //let ``when original get returns Some, final get returns the inner value`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns Some, final get returns the inner value`` (x: int) =
+      let get = string >> Some
+      let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let get = string >> Some
-    //    let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = (get x).Value @>
-    //  }
+      test <@ d.Get x |> unbox = (get x).Value @>
 
 
-    //[<Fact>]
-    //let ``when original get returns None, final get returns null`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns None, final get returns null`` (x: int) =
+      let get _ = None
+      let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let get _ = None
-    //    let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ isNull (d.Get x) @>
-    //  }
+      test <@ isNull (d.Get x) @>
 
 
-    //[<Fact>]
-    //let ``when final set receives a non-null value, original get receives Some`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``when final set receives a non-null value, original get receives Some`` (m: int) (p: string) =
+      let set (p: string option) (m: int) = p |> Option.map ((+) (string m)) |> ValueOption.ofOption
+      let d = Binding.twoWayOptValidate((fun _ -> Some ""), setWithModel = set, validate = (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let set (p: string option) (m: int) = p |> Option.map ((+) (string m))
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ d.Set (p :> objnull) m |> unbox = set (Some p) m @>
-    //  }
+      test <@ d.Set (p :> objnull) m |> unbox = set (Some p) m @>
 
 
-    //[<Fact>]
-    //let ``when final set receives null, original get receives None`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
+    [<Property>]
+    let ``when final set receives null, original get receives None`` (m: int) =
+      let set (p: string option) (m: int) = p |> Option.map ((+) (string m)) |> ValueOption.ofOption
+      let d = Binding.twoWayOptValidate((fun _ -> Some ""), setWithModel = set, validate = (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let set (p: string option) (m: int) = p |> Option.map ((+) (string m))
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None m @>
-    //  }
+      test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None m @>
 
 
     [<Property>]
@@ -928,53 +789,36 @@ module twoWayOptValidate =
   module option_setModel_validateResult =
 
 
-    //[<Fact>]
-    //let ``when original get returns Some, final get returns the inner value`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns Some, final get returns the inner value`` (x: int) =
+      let get = string >> Some
+      let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let get = string >> Some
-    //    let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = (get x).Value @>
-    //  }
+      test <@ d.Get x |> unbox = (get x).Value @>
 
 
-    //[<Fact>]
-    //let ``when original get returns None, final get returns null`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns None, final get returns null`` (x: int) =
+      let get _ = None
+      let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let get _ = None
-    //    let d = Binding.twoWayOptValidate(get, fail2, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ isNull (d.Get x) @>
-    //  }
+      test <@ isNull (d.Get x) @>
 
 
-    //[<Fact>]
-    //let ``when final set receives a non-null value, original get receives Some`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``when final set receives a non-null value, original get receives Some`` (m: int) (p: string) =
+      let set (p: string option) (m: int) = p |> Option.map ((+) (string m)) |> ValueOption.ofOption
+      let d = Binding.twoWayOptValidate((fun _ -> Some ""), setWithModel = set, validate = (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let set (p: string option) (m: int) = p |> Option.map ((+) (string m))
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ d.Set (p :> objnull) m |> unbox = set (Some p) m @>
-    //  }
+      test <@ d.Set (p :> objnull) m |> unbox = set (Some p) m @>
 
 
-    //[<Fact>]
-    //let ``when final set receives null, original get receives None`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
+    [<Property>]
+    let ``when final set receives null, original get receives None`` (m: int) =
+      let set (p: string option) (m: int) = p |> Option.map ((+) (string m)) |> ValueOption.ofOption
+      let d = Binding.twoWayOptValidate((fun _ -> Some ""), setWithModel = set, validate = (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let set (p: string option) (m: int) = p |> Option.map ((+) (string m))
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None m @>
-    //  }
+      test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None m @>
 
 
     [<Property>]
@@ -989,59 +833,36 @@ module twoWayOptValidate =
   module voption_noSetModel_validateVoption =
 
 
-    //[<Fact>]
-    //let ``when original get returns ValueSome, final get returns the inner value`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns ValueSome, final get returns the inner value`` (x: int) =
+      let get = string >> ValueSome
+      let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let get = string >> ValueSome
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ voption)) |> getValidationData
+      test <@ d.Get x |> unbox = (get x).Value @>
 
-    //    test <@ d.Get x |> unbox = (get x).Value @>
-    //  }
 
-    //    let get _ = ValueNone
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ voption)) |> getValidationData
+    [<Property>]
+    let ``when original get returns ValueNone, final get returns null`` (x: int) =
+      let get _ = ValueNone
+      let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ voption)) |> getTwoWayData
 
-    //[<Fact>]
-    //let ``when original get returns ValueNone, final get returns null`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+      test <@ isNull (d.Get x) @>
 
-    //    let get _ = ValueNone
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ voption)) |> getValidationData
 
-    //    test <@ isNull (d.Get x) @>
-    //  }
+    [<Property>]
+    let ``when final set receives a non-null value, original get receives ValueSome`` (m: int) (p: string) =
+      let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
+      let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ voption)) |> getValidationData
+      test <@ d.Set (p :> objnull) m |> unbox = set (ValueSome p) @>
 
-    //[<Fact>]
-    //let ``when final set receives a non-null value, original get receives ValueSome`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
 
-    //    let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ voption)) |> getValidationData
+    [<Property>]
+    let ``when final set receives null, original get receives ValueNone`` (m: int) =
+      let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
+      let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    test <@ d.Set (p :> objnull) m |> unbox = set (ValueSome p) @>
-    //  }
-
-    //    let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ voption)) |> getValidationData
-
-    //[<Fact>]
-    //let ``when final set receives null, original get receives ValueNone`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-
-    //    let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone @>
-    //  }
+      test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone @>
 
 
     [<Property>]
@@ -1056,59 +877,36 @@ module twoWayOptValidate =
   module voption_noSetModel_validateOption =
 
 
-    //[<Fact>]
-    //let ``when original get returns ValueSome, final get returns the inner value`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns ValueSome, final get returns the inner value`` (x: int) =
+      let get = string >> ValueSome
+      let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let get = string >> ValueSome
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ option)) |> getValidationData
+      test <@ d.Get x |> unbox = (get x).Value @>
 
-    //    test <@ d.Get x |> unbox = (get x).Value @>
-    //  }
 
-    //    let get _ = ValueNone
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ option)) |> getValidationData
+    [<Property>]
+    let ``when original get returns ValueNone, final get returns null`` (x: int) =
+      let get _ = ValueNone
+      let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ option)) |> getTwoWayData
 
-    //[<Fact>]
-    //let ``when original get returns ValueNone, final get returns null`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+      test <@ isNull (d.Get x) @>
 
-    //    let get _ = ValueNone
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ option)) |> getValidationData
 
-    //    test <@ isNull (d.Get x) @>
-    //  }
+    [<Property>]
+    let ``when final set receives a non-null value, original get receives ValueSome`` (m: int) (p: string) =
+      let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
+      let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ option)) |> getValidationData
+      test <@ d.Set (p :> objnull) m |> unbox = set (ValueSome p) @>
 
-    //[<Fact>]
-    //let ``when final set receives a non-null value, original get receives ValueSome`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
 
-    //    let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ option)) |> getValidationData
+    [<Property>]
+    let ``when final set receives null, original get receives ValueNone`` (m: int) =
+      let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
+      let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> _ option)) |> getTwoWayData
 
-    //    test <@ d.Set (p :> objnull) m |> unbox = set (ValueSome p) @>
-    //  }
-
-    //    let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ option)) |> getValidationData
-
-    //[<Fact>]
-    //let ``when final set receives null, original get receives ValueNone`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-
-    //    let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone @>
-    //  }
+      test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone @>
 
 
     [<Property>]
@@ -1123,59 +921,36 @@ module twoWayOptValidate =
   module voption_noSetModel_validateResult =
 
 
-    //[<Fact>]
-    //let ``when original get returns ValueSome, final get returns the inner value`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns ValueSome, final get returns the inner value`` (x: int) =
+      let get = string >> ValueSome
+      let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let get = string >> ValueSome
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> Result<_,_>)) |> getValidationData
+      test <@ d.Get x |> unbox = (get x).Value @>
 
-    //    test <@ d.Get x |> unbox = (get x).Value @>
-    //  }
 
-    //    let get _ = ValueNone
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> Result<_,_>)) |> getValidationData
+    [<Property>]
+    let ``when original get returns ValueNone, final get returns null`` (x: int) =
+      let get _ = ValueNone
+      let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //[<Fact>]
-    //let ``when original get returns ValueNone, final get returns null`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+      test <@ isNull (d.Get x) @>
 
-    //    let get _ = ValueNone
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> Result<_,_>)) |> getValidationData
 
-    //    test <@ isNull (d.Get x) @>
-    //  }
+    [<Property>]
+    let ``when final set receives a non-null value, original get receives ValueSome`` (m: int) (p: string) =
+      let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
+      let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> Result<_,_>)) |> getValidationData
+      test <@ d.Set (p :> objnull) m |> unbox = set (ValueSome p) @>
 
-    //[<Fact>]
-    //let ``when final set receives a non-null value, original get receives ValueSome`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
 
-    //    let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> Result<_,_>)) |> getValidationData
+    [<Property>]
+    let ``when final set receives null, original get receives ValueNone`` (m: int) =
+      let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
+      let d = Binding.twoWayOptValidate((fun _ -> ValueSome ""), set, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    test <@ d.Set (p :> objnull) m |> unbox = set (ValueSome p) @>
-    //  }
-
-    //    let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //[<Fact>]
-    //let ``when final set receives null, original get receives ValueNone`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-
-    //    let set (p: string voption) = p |> ValueOption.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone @>
-    //  }
+      test <@ d.Set Unchecked.defaultof<_> m |> unbox = set ValueNone @>
 
 
     [<Property>]
@@ -1190,55 +965,36 @@ module twoWayOptValidate =
   module option_noSetModel_validateVoption =
 
 
-    //[<Fact>]
-    //let ``when original get returns Some, final get returns the inner value`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns Some, final get returns the inner value`` (x: int) =
+      let get = string >> Some
+      let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let get = string >> Some
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = (get x).Value @>
-    //  }
-
-    //    let get _ = None
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ voption)) |> getValidationData
-
-    //[<Fact>]
-    //let ``when original get returns None, final get returns null`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
-
-    //    let get _ = None
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ isNull (d.Get x) @>
-    //  }
+      test <@ d.Get x |> unbox = (get x).Value @>
 
 
-    //[<Fact>]
-    //let ``when final set receives a non-null value, original get receives Some`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``when original get returns None, final get returns null`` (x: int) =
+      let get _ = None
+      let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let set (p: string option) = p |> Option.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ voption)) |> getValidationData
-
-    //    test <@ d.Set (p :> objnull) m |> unbox = set (Some p) @>
-    //  }
+      test <@ isNull (d.Get x) @>
 
 
-    //[<Fact>]
-    //let ``when final set receives null, original get receives None`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
+    [<Property>]
+    let ``when final set receives a non-null value, original get receives Some`` (m: int) (p: string) =
+      let set (p: string option) = p |> Option.map (fun x -> x + x) |> ValueOption.ofOption
+      let d = Binding.twoWayOptValidate((fun _ -> Some ""), set, (fail: _ -> _ voption)) |> getTwoWayData
 
-    //    let set (p: string option) = p |> Option.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ voption)) |> getValidationData
+      test <@ d.Set (p :> objnull) m |> unbox = set (Some p) @>
 
-    //    test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None @>
-    //  }
+
+    [<Property>]
+    let ``when final set receives null, original get receives None`` (m: int) =
+      let set (p: string option) = p |> Option.map (fun x -> x + x) |> ValueOption.ofOption
+      let d = Binding.twoWayOptValidate((fun _ -> Some ""), set, (fail: _ -> _ voption)) |> getTwoWayData
+
+      test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None @>
 
 
     [<Property>]
@@ -1253,53 +1009,36 @@ module twoWayOptValidate =
   module option_noSetModel_validateOption =
 
 
-    //[<Fact>]
-    //let ``when original get returns Some, final get returns the inner value`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns Some, final get returns the inner value`` (x: int) =
+      let get = string >> Some
+      let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let get = string >> Some
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = (get x).Value @>
-    //  }
+      test <@ d.Get x |> unbox = (get x).Value @>
 
 
-    //[<Fact>]
-    //let ``when original get returns None, final get returns null`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns None, final get returns null`` (x: int) =
+      let get _ = None
+      let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let get _ = None
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ isNull (d.Get x) @>
-    //  }
+      test <@ isNull (d.Get x) @>
 
 
-    //[<Fact>]
-    //let ``when final set receives a non-null value, original get receives Some`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``when final set receives a non-null value, original get receives Some`` (m: int) (p: string) =
+      let set (p: string option) = p |> Option.map (fun x -> x + x) |> ValueOption.ofOption
+      let d = Binding.twoWayOptValidate((fun _ -> Some ""), set, (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let set (p: string option) = p |> Option.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ d.Set (p :> objnull) m |> unbox = set (Some p) @>
-    //  }
+      test <@ d.Set (p :> objnull) m |> unbox = set (Some p) @>
 
 
-    //[<Fact>]
-    //let ``when final set receives null, original get receives None`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
+    [<Property>]
+    let ``when final set receives null, original get receives None`` (m: int) =
+      let set (p: string option) = p |> Option.map (fun x -> x + x) |> ValueOption.ofOption
+      let d = Binding.twoWayOptValidate((fun _ -> Some ""), set, (fail: _ -> _ option)) |> getTwoWayData
 
-    //    let set (p: string option) = p |> Option.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> _ option)) |> getValidationData
-
-    //    test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None @>
-    //  }
+      test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None @>
 
 
     [<Property>]
@@ -1314,53 +1053,36 @@ module twoWayOptValidate =
   module option_noSetModel_validateResult =
 
 
-    //[<Fact>]
-    //let ``when original get returns Some, final get returns the inner value`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns Some, final get returns the inner value`` (x: int) =
+      let get = string >> Some
+      let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let get = string >> Some
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ d.Get x |> unbox = (get x).Value @>
-    //  }
+      test <@ d.Get x |> unbox = (get x).Value @>
 
 
-    //[<Fact>]
-    //let ``when original get returns None, final get returns null`` () =
-    //  Property.check <| property {
-    //    let! x = GenX.auto<int>
+    [<Property>]
+    let ``when original get returns None, final get returns null`` (x: int) =
+      let get _ = None
+      let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let get _ = None
-    //    let d = Binding.twoWayOptValidate(get, (fail: _ -> int), (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ isNull (d.Get x) @>
-    //  }
+      test <@ isNull (d.Get x) @>
 
 
-    //[<Fact>]
-    //let ``when final set receives a non-null value, original get receives Some`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
-    //    let! p = GenX.auto<string>
+    [<Property>]
+    let ``when final set receives a non-null value, original get receives Some`` (m: int) (p: string) =
+      let set (p: string option) = p |> Option.map (fun x -> x + x) |> ValueOption.ofOption
+      let d = Binding.twoWayOptValidate((fun _ -> Some ""), set, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let set (p: string option) = p |> Option.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ d.Set (p :> objnull) m |> unbox = set (Some p) @>
-    //  }
+      test <@ d.Set (p :> objnull) m |> unbox = set (Some p) @>
 
 
-    //[<Fact>]
-    //let ``when final set receives null, original get receives None`` () =
-    //  Property.check <| property {
-    //    let! m = GenX.auto<int>
+    [<Property>]
+    let ``when final set receives null, original get receives None`` (m: int) =
+      let set (p: string option) = p |> Option.map (fun x -> x + x) |> ValueOption.ofOption
+      let d = Binding.twoWayOptValidate((fun _ -> Some ""), set, (fail: _ -> Result<_,_>)) |> getTwoWayData
 
-    //    let set (p: string option) = p |> Option.map (fun x -> x + x)
-    //    let d = Binding.twoWayOptValidate(fail, set, (fail: _ -> Result<_,_>)) |> getValidationData
-
-    //    test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None @>
-    //  }
+      test <@ d.Set Unchecked.defaultof<_> m |> unbox = set None @>
 
 
     [<Property>]
