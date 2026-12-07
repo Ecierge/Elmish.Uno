@@ -273,15 +273,13 @@ let ``starting with two TestClass instances, when merging after updating the las
   }
 
 
-/// Generates an item as a pair of an ID and a value.
+/// Generates items as pairs of an ID and a value. The IDs are distinct and in random order.
 /// There are few IDs and few values, so two lists often contain items with the same ID and sometimes with the same value.
-let private genItem = gen {
-  let! id = Gen.int32 (Range.constant 0 7)
-  let! value = Gen.int32 (Range.constant 0 2)
-  return id, value
+let private genItems = gen {
+  let! ids = Gen.shuffle [ 0 .. 7 ]
+  and! values = Gen.int32 (Range.constant 0 2) |> Gen.list (Range.constant 0 8)
+  return Seq.zip ids values |> Seq.toList
 }
-
-let private genItems = genItem |> Gen.list (Range.constant 0 8) |> Gen.map (List.distinctBy fst)
 
 type ItemsAttribute() =
   inherit GenAttribute<(int * int) list>()
