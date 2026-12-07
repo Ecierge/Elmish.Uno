@@ -129,7 +129,7 @@ module internal ViewModelHelper =
       { helper with
           Bindings = helper.Bindings.Add (name, binding)
           ValidationErrors = helper.ValidationErrors.Add (name, errors)
-          ErrorCells = Array.append helper.ErrorCells [| errors |] }
+          ErrorCells = [| yield! helper.ErrorCells; yield errors |] }
 
   let getEventsToRaise newModel helper =
     helper.Bindings
