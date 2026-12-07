@@ -1,6 +1,8 @@
 ﻿[<AutoOpen>]
 module AutoOpen
 
+open Hedgehog.FSharp
+
 
 type InvokeTester<'a, 'b>(f: 'a -> 'b) =
   let mutable count = 0
@@ -45,6 +47,12 @@ type InvokeTester3<'a, 'b, 'c, 'd>(f: 'a -> 'b -> 'c -> 'd) =
   member __.Reset () =
     count <- 0
     values <- []
+
+
+[<RequireQualifiedAccess>]
+module Gen =
+
+  let notEqualTo other g = g |> Gen.filter ((<>) other)
 
 
 [<RequireQualifiedAccess>]
