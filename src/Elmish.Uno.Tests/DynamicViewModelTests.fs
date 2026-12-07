@@ -810,6 +810,10 @@ module TwoWayValidate =
     }
 
 
+  /// <summary>
+  /// XAML reads <see cref="INotifyDataErrorInfo.HasErrors"/> often, so a read must not allocate:
+  /// neither when it stops at a binding with errors, nor when it checks every binding and finds none.
+  /// </summary>
   [<Fact>]
   let ``HasErrors must not allocate`` () =
     let get _ = ""
