@@ -179,7 +179,9 @@ type internal ChildVm(args: ViewModelArgs<int, string>) =
 
   member vm.Value = vm.Get (Binding.OneWayT.id "Value" |> Binding.addValidation ChildVm.ErrorsOfValue)
 
-/// <summary>A static view model whose child has the model of its parent, and the errors of the child count in <see cref="ViewModelBase.HasErrors"/>.</summary>
+/// <summary>
+/// A static view model whose child has the model of its parent, and the errors of the child count in <see cref="ViewModelBase.HasErrors"/>.
+/// </summary>
 type internal ParentVm(args: ViewModelArgs<int, string>) =
   inherit ViewModelBase<int, string>(args)
 
@@ -187,7 +189,9 @@ type internal ParentVm(args: ViewModelArgs<int, string>) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
-/// <summary>A static view model whose child exists while the model is not zero, and the errors of the child count in <see cref="ViewModelBase.HasErrors"/>.</summary>
+/// <summary>
+/// A static view model whose child exists while the model is not zero, and the errors of the child count in <see cref="ViewModelBase.HasErrors"/>.
+/// </summary>
 type internal OptionalParentVm(args: ViewModelArgs<int, string>) =
   inherit ViewModelBase<int, string>(args)
 
@@ -199,7 +203,9 @@ type internal OptionalParentVm(args: ViewModelArgs<int, string>) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
-/// <summary>A static view model whose child has a child of its own, and the errors of the child count in <see cref="ViewModelBase.HasErrors"/>.</summary>
+/// <summary>
+/// A static view model whose child has a child of its own, and the errors of the child count in <see cref="ViewModelBase.HasErrors"/>.
+/// </summary>
 type internal GrandparentVm(args: ViewModelArgs<int, string>) =
   inherit ViewModelBase<int, string>(args)
 
@@ -219,7 +225,9 @@ type internal PairVm(model: int * int) as vm =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
-/// <summary>A static view model that registers its rule in the constructor, for a subclass that overrides <see cref="ViewModelBase.HasErrors"/>.</summary>
+/// <summary>
+/// A static view model that registers its rule in the constructor, for a subclass that overrides <see cref="ViewModelBase.HasErrors"/>.
+/// </summary>
 type internal RuleBaseVm(model: int) as vm =
   inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
 
@@ -227,7 +235,9 @@ type internal RuleBaseVm(model: int) as vm =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
-/// <summary>A subclass whose override of <see cref="ViewModelBase.HasErrors"/> reads a field, which is not set yet while the base class is being constructed.</summary>
+/// <summary>
+/// A subclass whose override of <see cref="ViewModelBase.HasErrors"/> reads a field, which is not set yet while the base class is being constructed.
+/// </summary>
 type internal DerivedRuleVm(model: int) =
   inherit RuleBaseVm(model)
 
@@ -278,7 +288,9 @@ type internal ForcedParentVm(args: ViewModelArgs<int, string>) =
 
   member vm.Child = vm.Get (Binding.SubModelT.req ForcedChildVm "Child" |> Binding.addSubModelErrors)
 
-/// <summary>A static view model whose child view models are in one collection that the factory makes, and their errors count in <see cref="ViewModelBase.HasErrors"/>.</summary>
+/// <summary>
+/// A static view model whose child view models are in one collection that the factory makes, and their errors count in <see cref="ViewModelBase.HasErrors"/>.
+/// </summary>
 type internal CollectionParentVm(args: ViewModelArgs<int, string>, createChildren: ViewModelArgs<int, string> -> seq<ChildVm>) =
   inherit ViewModelBase<int, string>(args)
 
@@ -294,7 +306,9 @@ type internal OddChildVm(args: ViewModelArgs<int, string>) =
 
   member vm.Value = vm.Get (Binding.OneWayT.id "Value" |> Binding.addValidation OddChildVm.ErrorsOfValue)
 
-/// <summary>A static view model with a validated binding of its own and a child whose errors count in <see cref="ViewModelBase.HasErrors"/>.</summary>
+/// <summary>
+/// A static view model with a validated binding of its own and a child whose errors count in <see cref="ViewModelBase.HasErrors"/>.
+/// </summary>
 type internal ParentWithOwnRuleVm(args: ViewModelArgs<int, string>) =
   inherit ViewModelBase<int, string>(args)
 
@@ -306,7 +320,9 @@ type internal ParentWithOwnRuleVm(args: ViewModelArgs<int, string>) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
-/// <summary>A child view model that is not a <see cref="ViewModelBase"/> and announces its errors through <see cref="INotifyDataErrorInfo.ErrorsChanged"/> only.</summary>
+/// <summary>
+/// A child view model that is not a <see cref="ViewModelBase"/> and announces its errors through <see cref="INotifyDataErrorInfo.ErrorsChanged"/> only.
+/// </summary>
 type internal OwnChildVm(args: ViewModelArgs<int, string>) =
   let errorsChanged = DelegateEvent<EventHandler<DataErrorsChangedEventArgs>>()
   let mutable errors : string list = []
@@ -325,7 +341,9 @@ type internal OwnChildVm(args: ViewModelArgs<int, string>) =
     member _.HasErrors = not errors.IsEmpty
     member _.GetErrors _ = errors :> System.Collections.IEnumerable
 
-/// <summary>A static view model whose child is not a <see cref="ViewModelBase"/>, and the errors of the child count in <see cref="ViewModelBase.HasErrors"/>.</summary>
+/// <summary>
+/// A static view model whose child is not a <see cref="ViewModelBase"/>, and the errors of the child count in <see cref="ViewModelBase.HasErrors"/>.
+/// </summary>
 type internal OwnChildParentVm(args: ViewModelArgs<int, string>) =
   inherit ViewModelBase<int, string>(args)
 
@@ -939,7 +957,9 @@ module SubModelErrors =
   // Upcasts and not Seq.ofArray, which returns a lazy sequence over the array
   let private asArray (vms: ChildVm array) = vms :> seq<ChildVm>
 
-  /// <summary>The kinds of collection that the factory of <see cref="Binding.SubModelT.seq"/> can return, by name</summary>
+  /// <summary>
+  /// The kinds of collection that the factory of <see cref="Binding.SubModelT.seq"/> can return, by name
+  /// </summary>
   let private indexedCollections : (string * (ChildVm array -> seq<ChildVm>)) list =
     [ "array", asArray
       "list", (fun vms -> List.ofArray vms :> seq<ChildVm>)
@@ -1160,7 +1180,9 @@ module SubModelErrors =
     test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
 
 
-  /// <summary>The same for a <see cref="DynamicViewModel"/>, which has update code of its own.</summary>
+  /// <summary>
+  /// The same for a <see cref="DynamicViewModel"/>, which has update code of its own.
+  /// </summary>
   [<Fact>]
   let ``DynamicViewModel: when a listener of the announcement of HasErrors makes a child change, it must trigger PC on HasErrors again`` () =
     let bindings =

@@ -67,9 +67,10 @@ module Binding =
 
   /// <summary>
   ///   Validates the model as a whole and not a single property, for example a rule across several properties.
-  ///   The errors are returned by <c>INotifyDataErrorInfo.GetErrors</c> for <c>null</c> and for an empty property name,
-  ///   <c>ErrorsChanged</c> is raised for the empty property name when they change, and they count in <c>HasErrors</c>.
-  ///   The view model never raises <c>PropertyChanged</c> for the empty name, which would mean all properties.
+  ///   The errors are returned by <see cref="INotifyDataErrorInfo.GetErrors"/> for <see langword="null"/> and for an empty property name,
+  ///   <see cref="INotifyDataErrorInfo.ErrorsChanged"/> is raised for the empty property name when they change,
+  ///   and they count in <see cref="INotifyDataErrorInfo.HasErrors"/>.
+  ///   The view model never raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for the empty name, which would mean all properties.
   ///   Add it at most once to the bindings of a view model, and put all rules into one function.
   /// </summary>
   /// <param name="validate">Returns the errors associated with the given model.</param>
@@ -77,15 +78,16 @@ module Binding =
     createBinding (BindingData.entityValidation validate) ""
 
   /// <summary>
-  ///   Counts the errors of the child view models that the given sub-model binding creates in <c>HasErrors</c>
-  ///   of the view model that holds the binding.
-  ///   The view model raises <c>PropertyChanged</c> for <c>HasErrors</c> when the aggregate changes,
-  ///   also when a child view model creates its validated bindings on the first read of its property.
-  ///   A child view model that you implement yourself is heard when it raises <c>ErrorsChanged</c>
-  ///   or <c>PropertyChanged</c> for <c>HasErrors</c>.
-  ///   Valid for <c>subModel</c>, <c>subModelOpt</c>, <c>subModelSeq</c>, <c>subModelWin</c> and <c>subModelDialog</c>
-  ///   bindings, typed or not; on a binding of another kind the marker is ignored and an error is logged.
-  ///   With <c>SubModelT.seq</c> every view model of the collection counts. Its factory must return a collection,
+  ///   Counts the errors of the child view models that the given sub-model binding creates in
+  ///   <see cref="INotifyDataErrorInfo.HasErrors"/> of the view model that holds the binding.
+  ///   The view model raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for <see cref="INotifyDataErrorInfo.HasErrors"/>
+  ///   when the aggregate changes, also when a child view model creates its validated bindings on the first read of its property.
+  ///   A child view model that you implement yourself is heard when it raises <see cref="INotifyDataErrorInfo.ErrorsChanged"/>
+  ///   or <see cref="INotifyPropertyChanged.PropertyChanged"/> for <see cref="INotifyDataErrorInfo.HasErrors"/>.
+  ///   Valid for <see cref="Binding.subModel"/>, <see cref="Binding.subModelOpt"/>, <see cref="Binding.subModelSeq"/>,
+  ///   <see cref="Binding.subModelWin"/> and <see cref="Binding.subModelDialog"/> bindings, typed or not;
+  ///   on a binding of another kind the marker is ignored and an error is logged.
+  ///   With <see cref="Binding.SubModelT.seq"/> every view model of the collection counts. Its factory must return a collection,
   ///   such as an array or a list: a lazy sequence is not read, and an error is logged.
   /// </summary>
   /// <param name="binding">The sub-model binding whose children's errors count.</param>
@@ -94,13 +96,13 @@ module Binding =
     |> mapData (BindingData.addSubModelErrors (fun _ -> true))
 
   /// <summary>
-  ///   Like <c>addSubModelErrors</c>, but the errors of the child view models count only while the model satisfies the predicate.
+  ///   Like <see cref="addSubModelErrors"/>, but the errors of the child view models count only while the model satisfies the predicate.
   ///   Use it where the children that do not apply to the model are still alive, for example a tab for each type of an entity
   ///   of which only the selected one is relevant.
   /// </summary>
   /// <param name="counts">
   ///   Returns whether the errors of the children count for the given model.
-  ///   The view model calls it when its model changes and not on every read of <c>HasErrors</c>.
+  ///   The view model calls it when its model changes and not on every read of <see cref="INotifyDataErrorInfo.HasErrors"/>.
   /// </param>
   /// <param name="binding">The sub-model binding whose children's errors count.</param>
   let addSubModelErrorsWhen (counts: 'model -> bool) (binding: Binding<'model, 'msg, 't>) : Binding<'model, 'msg, 't> =

@@ -2086,7 +2086,9 @@ module addSubModelErrors =
     test <@ d.Counts x = counts (mapModel x) @>
 
 
-  /// <summary><see cref="Binding.mapMsg"/> changes only the messages, so the predicate stays as it was.</summary>
+  /// <summary>
+  /// <see cref="Binding.mapMsg"/> changes only the messages, so the predicate stays as it was.
+  /// </summary>
   [<Property>]
   let ``mapMsg keeps the predicate`` (x: int) =
     let counts (m: int) = m > 0
