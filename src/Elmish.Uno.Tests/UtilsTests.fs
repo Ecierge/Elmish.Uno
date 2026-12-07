@@ -2,6 +2,7 @@
 
 open Xunit
 open Hedgehog
+open Hedgehog.FSharp
 open Swensen.Unquote
 
 open Elmish.Uno
@@ -13,7 +14,7 @@ module refEq =
   [<Fact>]
   let ``returns true if the arguments are referentially equal`` () =
     Property.check <| property {
-      let! x = GenX.auto<int * string>
+      let! x = Gen.auto<int * string>
       let y = x
       test <@ refEq x y = true @>
     }
@@ -22,8 +23,8 @@ module refEq =
   [<Fact>]
   let ``returns true if the arguments are not referentially equal`` () =
     Property.check <| property {
-      let! x = GenX.auto<int * string>
-      let! y = GenX.auto<int * string>
+      let! x = Gen.auto<int * string>
+      let! y = Gen.auto<int * string>
       test <@ refEq x y = false @>
     }
 
@@ -40,29 +41,29 @@ module elmEq =
 
     [<Fact>]
     let ``returns false if any non-string reference type member is not referentially equal`` () =
-      PropertyConfig.defaultConfig
+      PropertyConfig.defaults
       |> PropertyConfig.withTests 1000<tests>
       |> Property.checkWith <| property {
-        let! x1 = GenX.auto<int>
-        let! y1 = GenX.auto<int>
-        let! x2 = GenX.auto<string>
-        let! y2 = GenX.auto<string>
-        let! x3 = GenX.auto<TestObj>
-        let! y3 = GenX.auto<TestObj>
+        let! x1 = Gen.auto<int>
+        let! y1 = Gen.auto<int>
+        let! x2 = Gen.auto<string>
+        let! y2 = Gen.auto<string>
+        let! x3 = Gen.auto<TestObj>
+        let! y3 = Gen.auto<TestObj>
         test <@ elmEq (x1, x2, x3) (y1, y2, y3) = false @>
       }
 
 
     [<Fact>]
     let ``returns false if all non-string reference type members are referentially equal and all string and value type members are structurally equal`` () =
-      PropertyConfig.defaultConfig
+      PropertyConfig.defaults
       |> PropertyConfig.withTests 1000<tests>
       |> Property.checkWith <| property {
-        let! x1 = GenX.auto<int>
-        let! y1 = GenX.auto<int>
-        let! x2 = GenX.auto<string>
-        let! y2 = GenX.auto<string>
-        let! x3 = GenX.auto<TestObj>
+        let! x1 = Gen.auto<int>
+        let! y1 = Gen.auto<int>
+        let! x2 = Gen.auto<string>
+        let! y2 = Gen.auto<string>
+        let! x3 = Gen.auto<TestObj>
         let y3 = x3
         test <@ elmEq (x1, x2, x3) (y1, y2, y3) = (x1 = y1 && x2 = y2) @>
       }
@@ -76,22 +77,22 @@ module elmEq =
 
     [<Fact>]
     let ``returns false if any non-string reference type member is not referentially equal`` () =
-      PropertyConfig.defaultConfig
+      PropertyConfig.defaults
       |> PropertyConfig.withTests 1000<tests>
       |> Property.checkWith <| property {
-        let! t1 = GenX.auto<TestValues>
-        let! t2 = GenX.auto<TestValues>
+        let! t1 = Gen.auto<TestValues>
+        let! t2 = Gen.auto<TestValues>
         test <@ elmEq t1 t2 = false @>
       }
 
 
     [<Fact>]
     let ``returns false if all non-string reference type members are referentially equal and all string and value type members are structurally equal`` () =
-      PropertyConfig.defaultConfig
+      PropertyConfig.defaults
       |> PropertyConfig.withTests 1000<tests>
       |> Property.checkWith <| property {
-        let! t1 = GenX.auto<TestValues>
-        let! t2 = GenX.auto<TestValues>
+        let! t1 = Gen.auto<TestValues>
+        let! t2 = Gen.auto<TestValues>
         let t2 = { t2 with t = t1.t }
         test <@ elmEq t1 t2 = (t1.i = t2.i && t1.s = t2.s) @>
       }
@@ -111,10 +112,10 @@ module ValueOption =
 
     [<Fact>]
     let ``toNull returns contents of ValueSome when given ValueSome`` () =
-      testNonNull GenX.auto<obj>
-      testNonNull GenX.auto<string>
-      testNonNull GenX.auto<int>
-      testNonNull GenX.auto<bool>
+      testNonNull Gen.auto<obj>
+      testNonNull Gen.auto<string>
+      testNonNull Gen.auto<int>
+      testNonNull Gen.auto<bool>
 
     let testNullForNullable<'a when 'a : equality> () =
       test <@ Ok Unchecked.defaultof<'a> = ValueOption.toNull<'a> ValueNone @>
@@ -163,6 +164,6 @@ module ValueOption =
 
     [<Fact>]
     let ``ofNull returns ValueSome of input when input is nonnull`` () =
-      testNonNull GenX.auto<obj>
-      testNonNull GenX.auto<string>
-      testNonNull GenX.auto<int>
+      testNonNull Gen.auto<obj>
+      testNonNull Gen.auto<string>
+      testNonNull Gen.auto<int>

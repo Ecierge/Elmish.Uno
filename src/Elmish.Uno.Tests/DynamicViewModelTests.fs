@@ -11,6 +11,7 @@ open FSharp.Interop.Dynamic
 
 open Xunit
 open Hedgehog
+open Hedgehog.FSharp
 open Swensen.Unquote
 
 open Elmish.Uno
@@ -177,8 +178,8 @@ module OneWay =
   let ``when retrieved, should always return the value returned by get`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string<int>
 
@@ -201,8 +202,8 @@ module OneWay =
   let ``when model is updated, should trigger PC once iff the return value of get changes`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string<int>
 
@@ -224,7 +225,7 @@ module OneWay =
 
     Property.check <| property {
       let! name = identifierNameGen
-      let! m = GenX.auto<int>
+      let! m = Gen.auto<int>
 
       let binding = oneWay id name |> Binding.addSticky isEven
       let vm = TestVm(m, binding)
@@ -237,8 +238,8 @@ module OneWay =
   let ``when model updated, event is not called before view model property is updated`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int> |> GenX.notEqualTo m1
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int> |> Gen.notEqualTo m1
 
       let get = string<int>
 
@@ -266,7 +267,7 @@ module OneWayLazy =
   let ``when retrieved initially, should return the value returned by map`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m = GenX.auto<int>
+      let! m = Gen.auto<int>
 
       let get = string<int>
       let equals = (=)
@@ -283,8 +284,8 @@ module OneWayLazy =
   let ``when retrieved after update and equals returns false, should return the value returned by map`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string<int>
       let equals _ _ = false
@@ -302,8 +303,8 @@ module OneWayLazy =
   let ``when retrieved after update and equals returns true, should return the previous value returned by map`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string<int>
       let equals _ _ = true
@@ -322,8 +323,8 @@ module OneWayLazy =
   let ``when retrieved, updated, and retrieved again, should call map once after the update iff equals returns false`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
       let! eq = Gen.bool
 
       let get = string
@@ -346,8 +347,8 @@ module OneWayLazy =
   let ``map should never be called during model update`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string
       let equals = (=)
@@ -366,8 +367,8 @@ module OneWayLazy =
   let ``when retrieved several times between updates, map is called at most once`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string
       let equals = (=)
@@ -392,8 +393,8 @@ module OneWayLazy =
   let ``when model is updated, should trigger PC once iff equals is false`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
       let! eq = Gen.bool
 
       let get = string
@@ -421,7 +422,7 @@ module OneWaySeqLazy =
   let ``when retrieved initially, should return an ObservableCollection with the values returned by map`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m = GenX.auto<Guid list>
+      let! m = Gen.auto<Guid list>
 
       let get = id
       let equals = (=)
@@ -440,8 +441,8 @@ module OneWaySeqLazy =
   let ``given equals returns false, when retrieved after update, should return an ObservableCollection with the new values returned by map`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<Guid list>
-      let! m2 = GenX.auto<Guid list>
+      let! m1 = Gen.auto<Guid list>
+      let! m2 = Gen.auto<Guid list>
 
       let get = id
       let equals _ _ = false
@@ -462,8 +463,8 @@ module OneWaySeqLazy =
   let ``given equals returns true, when retrieved after update, should return an ObservableCollection with the previous values returned by map`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<Guid list>
-      let! m2 = GenX.auto<Guid list>
+      let! m1 = Gen.auto<Guid list>
+      let! m2 = Gen.auto<Guid list>
 
       let get = id
       let equals _ _ = true
@@ -484,7 +485,7 @@ module OneWaySeqLazy =
   let ``during VM instantiation, get should be called at most once`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<Guid list>
+      let! m1 = Gen.auto<Guid list>
       let! eq = Gen.bool
 
       let get = InvokeTester id
@@ -504,7 +505,7 @@ module OneWaySeqLazy =
   let ``during VM instantiation, map should have be called at most once`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<Guid list>
+      let! m1 = Gen.auto<Guid list>
       let! eq = Gen.bool
 
       let get = id
@@ -524,8 +525,8 @@ module OneWaySeqLazy =
   let ``given equals returns true, during model update, map should be called at most once`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<Guid list>
-      let! m2 = GenX.auto<Guid list>
+      let! m1 = Gen.auto<Guid list>
+      let! m2 = Gen.auto<Guid list>
 
       let get = id
       let equals _ _ = true
@@ -547,8 +548,8 @@ module OneWaySeqLazy =
   let ``when equals returns false, during model update, map should be called at most once`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<Guid list>
-      let! m2 = GenX.auto<Guid list>
+      let! m1 = Gen.auto<Guid list>
+      let! m2 = Gen.auto<Guid list>
 
       let get = id
       let equals _ _ = false
@@ -570,8 +571,8 @@ module OneWaySeqLazy =
   let ``during model update, get should be called at most twice`` () = // once on current model and once on new model
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<Guid list>
-      let! m2 = GenX.auto<Guid list>
+      let! m1 = Gen.auto<Guid list>
+      let! m2 = Gen.auto<Guid list>
       let! eq = Gen.bool
 
       let get = InvokeTester id
@@ -594,7 +595,7 @@ module OneWaySeqLazy =
   let ``when retrieved several times after VM initialization, map is called at most once`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<Guid list>
+      let! m1 = Gen.auto<Guid list>
 
       let get = id
       let equals = (=)
@@ -616,8 +617,8 @@ module OneWaySeqLazy =
   let ``when retrieved several times after update, map is called at most once`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<Guid list>
-      let! m2 = GenX.auto<Guid list>
+      let! m1 = Gen.auto<Guid list>
+      let! m2 = Gen.auto<Guid list>
 
       let get = id
       let equals = (=)
@@ -642,8 +643,8 @@ module OneWaySeqLazy =
   let ``for any behavior of equals or itemEquals, when model is updated, should never trigger PC`` () =  // because this binding should only trigger CC
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<Guid list>
-      let! m2 = GenX.auto<Guid list>
+      let! m1 = Gen.auto<Guid list>
+      let! m2 = Gen.auto<Guid list>
       let! eq = Gen.bool
       let! itemEq = Gen.bool
 
@@ -666,8 +667,8 @@ module OneWaySeqLazy =
   let ``given equals returns true, when model is updated, should never trigger CC`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<Guid list>
-      let! m2 = GenX.auto<Guid list>
+      let! m1 = Gen.auto<Guid list>
+      let! m2 = Gen.auto<Guid list>
 
       let get = id
       let equals _ _ = true
@@ -715,8 +716,8 @@ module TwoWay =
   let ``when retrieved, should always return the value returned by get`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string<int>
       let set _ _ = ""
@@ -740,8 +741,8 @@ module TwoWay =
   let ``when model is updated, should trigger PC once iff the return value of get changes`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string<int>
       let set _ _ = ""
@@ -758,8 +759,8 @@ module TwoWay =
   let ``when set, should call dispatch once with the value returned by set`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m = GenX.auto<int>
-      let! p = GenX.auto<string>
+      let! m = Gen.auto<int>
+      let! p = Gen.auto<string>
 
       let get = string
       let set (p: string) (m: int) = string m + p
@@ -785,8 +786,8 @@ module TwoWayValidate =
   let ``when retrieved, should always return the value returned by get`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string<int>
       let set _ _ = ""
@@ -811,8 +812,8 @@ module TwoWayValidate =
   let ``when model is updated, should trigger PC once iff the return value of get changes`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string<int>
       let set _ _ = ""
@@ -831,8 +832,8 @@ module TwoWayValidate =
   let ``when set, should call dispatch once with the value returned by set`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m = GenX.auto<int>
-      let! p = GenX.auto<string>
+      let! m = Gen.auto<int>
+      let! p = Gen.auto<string>
 
       let get = string
       let set (p: string) (m: int) = string m + p
@@ -855,8 +856,8 @@ module TwoWayValidate =
   let ``when model is updated, should trigger ErrorsChanged iff the value returned by validate changes`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get _ = ""
       let set _ _ = ""
@@ -874,9 +875,9 @@ module TwoWayValidate =
   [<Fact>]
   let ``when model is updated, should trigger NotifyPropertyChanged on HasErrors iff the value returned by validate changes`` () =
     Property.check <| property {
-      let! name = GenX.auto<string>
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! name = Gen.auto<string>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get _ = ""
       let set _ _ = ""
@@ -895,8 +896,8 @@ module TwoWayValidate =
   let ``when validate returns ValueNone, HasErrors should return false and GetErrors should return an empty collection`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get _ = ""
       let set _ _ = ""
@@ -920,8 +921,8 @@ module TwoWayValidate =
   let ``when validate returns ValueSome, HasErrors should return true and GetErrors should return a collection with a single element equal to the inner value returned by validate`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get _ = ""
       let set _ _ = ""
@@ -945,8 +946,8 @@ module TwoWayValidate =
   let ``when validate returns no ValueNone after returning ValueSome, HasErrors should return false and GetErrors should return an empty collection`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int> |> GenX.notEqualTo m1
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int> |> Gen.notEqualTo m1
 
       let get _ = ""
       let set _ _ = ""
@@ -977,8 +978,8 @@ module Cmd =
   let ``the retrieved command's Execute should call dispatch once with the inner value returned by exec`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m = GenX.auto<int>
-      let! p = GenX.auto<obj> |> GenX.withNull
+      let! m = Gen.auto<int>
+      let! p = Gen.auto<obj> |> Gen.withNull
 
       let exec m = if m < 0 then ValueNone else ValueSome (string m)
       let canExec m = m < 0
@@ -998,8 +999,8 @@ module Cmd =
   let ``the retrieved command's CanExecute should return the value returned by canExec`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m = GenX.auto<int>
-      let! p = GenX.auto<obj> |> GenX.withNull
+      let! m = Gen.auto<int>
+      let! p = Gen.auto<obj> |> Gen.withNull
 
       let exec m = if m < 0 then ValueNone else ValueSome (string m)
       let canExec m = m < 0
@@ -1015,8 +1016,8 @@ module Cmd =
   let ``when model is updated, should trigger CanExecuteChanged iff the output of canExec changes`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let exec m = if m < 0 then ValueNone else ValueSome (string m)
       let canExec m = m < 0
@@ -1035,8 +1036,8 @@ module Cmd =
   let ``when model is updated, should never trigger PC`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let exec m = if m < 0 then ValueNone else ValueSome (string m)
       let canExec m = m < 0
@@ -1058,8 +1059,8 @@ module CmdParam =
   let ``the retrieved command's Execute should call dispatch once with the inner value returned by exec`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m = GenX.auto<int>
-      let! p = GenX.auto<string>
+      let! m = Gen.auto<int>
+      let! p = Gen.auto<string>
 
       let exec (p: string) m = if p.Length + m < 0 then ValueNone else ValueSome (string m + p)
       let canExec (p: string) m = p.Length + m < 0
@@ -1079,8 +1080,8 @@ module CmdParam =
   let ``the retrieved command's CanExecute should return the value returned by canExec`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m = GenX.auto<int>
-      let! p = GenX.auto<string>
+      let! m = Gen.auto<int>
+      let! p = Gen.auto<string>
 
       let exec (p: string) m = if p.Length + m < 0 then ValueNone else ValueSome (string m + p)
       let canExec (p: string) m = p.Length + m < 0
@@ -1096,8 +1097,8 @@ module CmdParam =
   let ``when model is updated, should always trigger CanExecuteChanged`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let exec (p: string) m = if p.Length + m < 0 then ValueNone else ValueSome (string m + p)
       let canExec (p: string) m = p.Length + m < 0
@@ -1116,8 +1117,8 @@ module CmdParam =
   let ``when model is updated, should never trigger PC`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let exec (p: string) m = if p.Length + m < 0 then ValueNone else ValueSome (string m + p)
       let canExec (p: string) m = p.Length + m < 0
@@ -1139,8 +1140,8 @@ module SubModel =
   let ``when retrieved and getModel returns ValueSome, should return a ViewModel whose CurrentModel is the inner value returned by getModel`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<byte * int>
-      let! m2 = GenX.auto<byte * int>
+      let! m1 = Gen.auto<byte * int>
+      let! m2 = Gen.auto<byte * int>
       let! sticky = Gen.bool
 
       let getModel (m: byte * int) = (snd m) / 2 |> ValueSome
@@ -1161,7 +1162,7 @@ module SubModel =
   let ``when retrieved initially and getModel returns ValueNone, should return null`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m = GenX.auto<byte * int>
+      let! m = Gen.auto<byte * int>
       let! sticky = Gen.bool
 
       let getModel _ = ValueNone
@@ -1178,9 +1179,9 @@ module SubModel =
   let ``when retrieved after update and getModel changes between ValueSome and ValueNone, should return null if sticky is false, otherwise the last non-null value`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<byte * int>
-      let! m2 = GenX.auto<byte * int> |> GenX.notEqualTo m1
-      let! m3 = GenX.auto<byte * int> |> GenX.notEqualTo m1  |> GenX.notEqualTo m2
+      let! m1 = Gen.auto<byte * int>
+      let! m2 = Gen.auto<byte * int> |> Gen.notEqualTo m1
+      let! m3 = Gen.auto<byte * int> |> Gen.notEqualTo m1  |> Gen.notEqualTo m2
       let! sticky = Gen.bool
 
       let getModel (m: byte * int) =
@@ -1212,8 +1213,8 @@ module SubModel =
   let ``when model is updated, should trigger PC once iff getModel changes from ValueNone to ValueSome, or from ValueSome to ValueNone when sticky is false`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<byte * int>
-      let! m2 = GenX.auto<byte * int> |> GenX.notEqualTo m1
+      let! m1 = Gen.auto<byte * int>
+      let! m2 = Gen.auto<byte * int> |> Gen.notEqualTo m1
       let! sticky = Gen.bool
 
       let getModel (m: byte * int) = if snd m < 0 then ValueNone else (snd m) / 2 |> ValueSome
@@ -1239,8 +1240,8 @@ module SubModel =
   let ``smoke test: when a sub-model OneWay binding is retrieved, returns the value returned by get`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! subName = GenX.auto<string>
-      let! m = GenX.auto<byte * int>
+      let! subName = Gen.auto<string>
+      let! m = Gen.auto<byte * int>
       let! sticky = Gen.bool
 
       let getModel = snd >> ValueSome
@@ -1259,9 +1260,9 @@ module SubModel =
   let ``smoke test: when a sub-model TwoWay binding is set, dispatches the value returned by set transformed by toMsg`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! subName = GenX.auto<string>
-      let! m = GenX.auto<byte * int>
-      let! p = GenX.auto<string>
+      let! subName = Gen.auto<string>
+      let! m = Gen.auto<byte * int>
+      let! p = Gen.auto<string>
       let! sticky = Gen.bool
 
       let getModel : byte * int -> int voption = snd >> ValueSome
@@ -1283,9 +1284,9 @@ module SubModel =
   let ``setMsgWithModel given current model after new submodel created`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! subName = GenX.auto<string>
-      let! initialModel = GenX.auto<int>
-      let! newModel = GenX.auto<int> |> GenX.notEqualTo initialModel
+      let! subName = Gen.auto<string>
+      let! initialModel = Gen.auto<int>
+      let! newModel = Gen.auto<int> |> Gen.notEqualTo initialModel
 
       let subBinding = cmd ValueSome (fun _ -> true) subName
       let binding =
@@ -1317,7 +1318,7 @@ module SubModelSeq =
   let ``when retrieved, should return an ObservableCollection with ViewModels whose CurrentModel is the corresponding value returned by getModels`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m = GenX.auto<Guid list>
+      let! m = Gen.auto<Guid list>
 
       let getModels = id
       let getId = id
@@ -1334,8 +1335,8 @@ module SubModelSeq =
   let ``when model is updated, should never trigger PC`` () =  // because this binding should only trigger CC
     Property.check <| property {
       let! name = identifierNameGen
-      let! m1 = GenX.auto<Guid list>
-      let! m2 = GenX.auto<Guid list>
+      let! m1 = Gen.auto<Guid list>
+      let! m2 = Gen.auto<Guid list>
 
       let getModels = id
       let getId = id
@@ -1354,7 +1355,7 @@ module SubModelSeq =
   let ``given elements are the same, when model is updated, should not trigger CC`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! m = GenX.auto<Guid list>
+      let! m = Gen.auto<Guid list>
 
       let getModels = id
       let getId = id
@@ -1375,8 +1376,8 @@ module SubModelSeq =
   let ``smoke test: when a sub-model OneWay binding is retrieved, returns the value returned by get`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! subName = GenX.auto<string>
-      let! m = GenX.auto<Guid list>
+      let! subName = Gen.auto<string>
+      let! m = Gen.auto<Guid list>
 
       let getModels = id
       let getId = id
@@ -1402,9 +1403,9 @@ module SubModelSeq =
   let ``smoke test: when a sub-model TwoWay binding is set, dispatches the value returned by set transformed by toMsg`` () =
     Property.check <| property {
       let! name = identifierNameGen
-      let! subName = GenX.auto<string>
-      let! m = GenX.auto<Guid list>
-      let! p = GenX.auto<string>
+      let! subName = Gen.auto<string>
+      let! m = Gen.auto<Guid list>
+      let! p = Gen.auto<string>
 
       let getModels = id
       let getId = string
@@ -1433,8 +1434,8 @@ module SubModelSelectedItem =
   let ``Should return the VM corresponding to the ID that has been set`` () =
     Property.check <| property {
       let! subModelSeqName = identifierNameGen
-      let! selectedItemName = identifierNameGen |> GenX.notEqualTo subModelSeqName
-      let! m = GenX.auto<int * Guid list>
+      let! selectedItemName = identifierNameGen |> Gen.notEqualTo subModelSeqName
+      let! m = Gen.auto<int * Guid list>
       let! selectedSubModel =
         match snd m with
         | [] -> Gen.constant ValueNone
@@ -1466,8 +1467,8 @@ module SubModelSelectedItem =
   let ``when set, should dispatch the message returned by set`` () =
     Property.check <| property {
       let! subModelSeqName = identifierNameGen
-      let! selectedItemName = identifierNameGen |> GenX.notEqualTo subModelSeqName
-      let! m = GenX.auto<int * Guid list>
+      let! selectedItemName = identifierNameGen |> Gen.notEqualTo subModelSeqName
+      let! m = Gen.auto<int * Guid list>
       let! selectedSubModel =
         match snd m with
         | [] -> Gen.constant ValueNone
@@ -1532,7 +1533,7 @@ module CacheEffect =
 
     Property.check <| property {
       let! name = identifierNameGen
-      let! model = GenX.auto<int>
+      let! model = Gen.auto<int>
       let! bindingComponsitionOrder = Gen.bool
 
       let mapping = InvokeTester id

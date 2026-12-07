@@ -31,7 +31,6 @@
     <PackageReference Include="FSharp.Interop.Dynamic" NoWarn="NU1603" />
     <PackageReference Include="FSharp.Core" />
     <PackageReference Include="Hedgehog" />
-    <PackageReference Include="Hedgehog.Experimental" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Unquote" />
     <PackageReference Include="xunit.runner.visualstudio">

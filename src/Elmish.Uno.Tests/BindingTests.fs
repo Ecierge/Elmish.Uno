@@ -2,6 +2,7 @@
 
 open Xunit
 open Hedgehog
+open Hedgehog.FSharp
 open Swensen.Unquote
 
 open Elmish.Uno
@@ -72,7 +73,7 @@ module oneWay =
   [<Fact>]
   let ``sets the correct binding name`` () =
     Property.check <| property {
-      let! bindingName = GenX.auto<string>
+      let! bindingName = Gen.auto<string>
       let binding = bindingName |> Binding.OneWay.id
       test <@ binding.Name = bindingName @>
     }
@@ -81,7 +82,7 @@ module oneWay =
   [<Fact>]
   let ``final get returns value from original get`` () =
     Property.check <| property {
-      let! x = GenX.auto<int>
+      let! x = Gen.auto<int>
 
       let get = string<int>
       let d = Binding.oneWay(get) |> getOneWayData
@@ -99,7 +100,7 @@ module oneWayOpt =
     [<Fact>]
     let ``when original get returns Some, final get returns the inner value`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
 
         let get = string >> Some
         let d = Binding.oneWayOpt(get) |> getOneWayData
@@ -111,7 +112,7 @@ module oneWayOpt =
     [<Fact>]
     let ``when original get returns None, final get returns null`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
 
         let get _ = None
         let d = Binding.oneWayOpt(get) |> getOneWayData
@@ -127,7 +128,7 @@ module oneWayOpt =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.oneWayOpt((fail: _ -> _ voption))
         test <@ binding.Name = bindingName @>
       }
@@ -136,7 +137,7 @@ module oneWayOpt =
     [<Fact>]
     let ``when original get returns ValueSome, final get returns the inner value`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
 
         let get = string >> ValueSome
         let d = Binding.oneWayOpt(get) |> getOneWayData
@@ -148,7 +149,7 @@ module oneWayOpt =
     [<Fact>]
     let ``when original get returns ValueNone, final get returns null`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
 
         let get _ = ValueNone
         let d = Binding.oneWayOpt(get) |> getOneWayData
@@ -164,7 +165,7 @@ module oneWaySeq =
   [<Fact>]
   let ``sets the correct binding name`` () =
     Property.check <| property {
-      let! bindingName = GenX.auto<string>
+      let! bindingName = Gen.auto<string>
       let binding = bindingName |> Binding.oneWaySeq(fail, fail2, fail)
       test <@ binding.Name = bindingName @>
     }
@@ -173,7 +174,7 @@ module oneWaySeq =
   [<Fact>]
   let ``final get returns value from original get`` () =
     Property.check <| property {
-      let! x = GenX.auto<int>
+      let! x = Gen.auto<int>
 
       let get (i: int) = Seq.singleton i
       let d = Binding.OneWaySeq.create get fail2 fail Static |> getOneWaySeqData
@@ -185,7 +186,7 @@ module oneWaySeq =
   [<Fact>]
   let ``final getId returns value from original getId`` () =
     Property.check <| property {
-      let! x = GenX.auto<int>
+      let! x = Gen.auto<int>
 
       let getId = string<int>
       let d = Binding.oneWaySeq(fail, fail2, getId) |> getOneWaySeqData
@@ -197,8 +198,8 @@ module oneWaySeq =
   [<Fact>]
   let ``final itemEquals returns value from original itemEquals`` () =
     Property.check <| property {
-      let! x = GenX.auto<int>
-      let! y = GenX.auto<int>
+      let! x = Gen.auto<int>
+      let! y = Gen.auto<int>
 
       let itemEquals : int -> int -> bool = (=)
       let d = Binding.oneWaySeq(fail, itemEquals, fail) |> getOneWaySeqData
@@ -214,7 +215,7 @@ module oneWaySeqLazy =
   [<Fact>]
   let ``sets the correct binding name`` () =
     Property.check <| property {
-      let! bindingName = GenX.auto<string>
+      let! bindingName = Gen.auto<string>
       let binding = bindingName |> Binding.oneWaySeqLazy(fail, fail2, fail, fail2, fail)
       test <@ binding.Name = bindingName @>
     }
@@ -223,7 +224,7 @@ module oneWaySeqLazy =
   [<Fact>]
   let ``final getId returns value from original getId`` () =
     Property.check <| property {
-      let! x = GenX.auto<int>
+      let! x = Gen.auto<int>
 
       let getId = string<int>
       let d = Binding.oneWaySeqLazy(fail, fail2, fail, fail2, getId) |> getOneWaySeqData
@@ -235,8 +236,8 @@ module oneWaySeqLazy =
   [<Fact>]
   let ``final itemEquals returns value from original itemEquals`` () =
     Property.check <| property {
-      let! x = GenX.auto<int>
-      let! y = GenX.auto<int>
+      let! x = Gen.auto<int>
+      let! y = Gen.auto<int>
 
       let itemEquals : int -> int -> bool = (=)
       let d = Binding.oneWaySeqLazy(fail, fail2, fail, itemEquals, fail) |> getOneWaySeqData
@@ -255,7 +256,7 @@ module twoWay =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.TwoWay.id
         test <@ binding.Name = bindingName @>
       }
@@ -264,7 +265,7 @@ module twoWay =
     [<Fact>]
     let ``final get returns value from original get`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
 
         let get = string<int>
         let d = Binding.twoWay(get, fail2) |> getTwoWayData
@@ -276,8 +277,8 @@ module twoWay =
     [<Fact>]
     let ``final set returns value from original set`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let set (p: string) (m: int) = p + string m
         let d = Binding.twoWay((fun _ -> ""), set) |> getTwoWayData
@@ -293,7 +294,7 @@ module twoWay =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.twoWay(fail, (fail: string -> int))
         test <@ binding.Name = bindingName @>
       }
@@ -302,7 +303,7 @@ module twoWay =
     [<Fact>]
     let ``final get returns value from original get`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
 
         let get = string<int>
         let d = Binding.twoWay(get, (fail: string -> int)) |> getTwoWayData
@@ -314,8 +315,8 @@ module twoWay =
     [<Fact>]
     let ``final set returns value from original set`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let set (p: string) = p + p
         let d = Binding.twoWay((fun _ -> ""), set) |> getTwoWayData
@@ -334,7 +335,7 @@ module twoWayOpt =
     [<Fact>]
     let ``when original get returns Some, final get returns the inner value`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
 
         let get = string >> Some
         let d = Binding.twoWayOpt(get, fail2) |> getTwoWayData
@@ -346,7 +347,7 @@ module twoWayOpt =
     [<Fact>]
     let ``when original get returns None, final get returns null`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
 
         let get _ = None
         let d = Binding.twoWayOpt(get, fail2) |> getTwoWayData
@@ -358,8 +359,8 @@ module twoWayOpt =
     [<Fact>]
     let ``when final set receives a non-null value, original get receives Some`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
         let d = Binding.twoWayOpt((fun _ -> ValueSome ""), set) |> getTwoWayData
@@ -371,7 +372,7 @@ module twoWayOpt =
     [<Fact>]
     let ``when final set receives null, original get receives None`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
+        let! m = Gen.auto<int>
 
         let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
         let d = Binding.twoWayOpt((fun _ -> ValueSome ""), set) |> getTwoWayData
@@ -387,7 +388,7 @@ module twoWayOpt =
     [<Fact>]
     let ``when original get returns ValueSome, final get returns the inner value`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
 
         let get = string >> ValueSome
         let d = Binding.twoWayOpt(get, fail2) |> getTwoWayData
@@ -399,7 +400,7 @@ module twoWayOpt =
     [<Fact>]
     let ``when original get returns ValueNone, final get returns null`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
 
         let get _ = ValueNone
         let d = Binding.twoWayOpt(get, fail2) |> getTwoWayData
@@ -411,8 +412,8 @@ module twoWayOpt =
     [<Fact>]
     let ``when final set receives a non-null value, original get receives ValueSome`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
         let d = Binding.twoWayOpt((fun _ -> ValueSome ""), set) |> getTwoWayData
@@ -424,7 +425,7 @@ module twoWayOpt =
     [<Fact>]
     let ``when final set receives null, original get receives ValueNone`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
+        let! m = Gen.auto<int>
 
         let set (p: string voption) (m: int) = p |> ValueOption.map ((+) (string m))
         let d = Binding.twoWayOpt((fun _ -> ValueSome ""), set) |> getTwoWayData
@@ -440,7 +441,7 @@ module twoWayOpt =
     [<Fact>]
     let ``when original get returns Some, final get returns the inner value`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
 
         let get = string >> Some
         let d = Binding.twoWayOpt(get, (fail: _ option -> int)) |> getTwoWayData
@@ -452,7 +453,7 @@ module twoWayOpt =
     [<Fact>]
     let ``when original get returns None, final get returns null`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
 
         let get _ = None
         let d = Binding.twoWayOpt(get, (fail: _ option -> int)) |> getTwoWayData
@@ -464,8 +465,8 @@ module twoWayOpt =
     [<Fact>]
     let ``when final set receives a non-null value, original get receives Some`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let set (p: string voption) = p |> ValueOption.map ((+) (string m))
         let d = Binding.twoWayOpt((fun _ -> ValueSome ""), set) |> getTwoWayData
@@ -477,7 +478,7 @@ module twoWayOpt =
     [<Fact>]
     let ``when final set receives null, original get receives None`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
+        let! m = Gen.auto<int>
 
         let set (p: string voption) = p |> ValueOption.map ((+) (string m))
         let d = Binding.twoWayOpt((fun _ -> ValueSome ""), set) |> getTwoWayData
@@ -493,7 +494,7 @@ module twoWayOpt =
     [<Fact>]
     let ``when original get returns ValueSome, final get returns the inner value`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
 
         let get = string >> ValueSome
         let d = Binding.twoWayOpt(get, (fail: _ voption -> int)) |> getTwoWayData
@@ -505,7 +506,7 @@ module twoWayOpt =
     [<Fact>]
     let ``when original get returns ValueNone, final get returns null`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
 
         let get _ = ValueNone
         let d = Binding.twoWayOpt(get, (fail: _ voption -> int)) |> getTwoWayData
@@ -517,8 +518,8 @@ module twoWayOpt =
     [<Fact>]
     let ``when final set receives a non-null value, original get receives ValueSome`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let set (p: string voption) = p |> ValueOption.map ((+) (string m))
         let d = Binding.twoWayOpt((fun _ -> ValueSome ""), set) |> getTwoWayData
@@ -530,7 +531,7 @@ module twoWayOpt =
     [<Fact>]
     let ``when final set receives null, original get receives ValueNone`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
+        let! m = Gen.auto<int>
 
         let set (p: string voption) = p |> ValueOption.map ((+) (string m))
         let d = Binding.twoWayOpt((fun _ -> ValueSome ""), set) |> getTwoWayData
@@ -574,8 +575,8 @@ module twoWayValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [ err ] else []
         let d = Binding.twoWayValidate(fail, fail2, validate) |> getValidationData
@@ -616,8 +617,8 @@ module twoWayValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [ err ] else []
         let d = Binding.twoWayValidate(fail, fail2, validate) |> getValidationData
@@ -657,8 +658,8 @@ module twoWayValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [] else [ err ]
         let d = Binding.twoWayValidate(fail, fail2, validate) |> getValidationData
@@ -699,8 +700,8 @@ module twoWayValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [ err ] else []
         let d = Binding.twoWayValidate(fail, (fail: string -> int), validate) |> getValidationData
@@ -741,8 +742,8 @@ module twoWayValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [ err ] else []
         let d = Binding.twoWayValidate(fail, (fail: string -> int), validate) |> getValidationData
@@ -783,8 +784,8 @@ module twoWayValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [] else [ err ]
         let d = Binding.twoWayValidate(fail, (fail: string -> int), validate) |> getValidationData
@@ -852,8 +853,8 @@ module twoWayOptValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [ err ] else []
         let d = Binding.twoWayOptValidate((fail: _ -> _ voption), fail2, validate) |> getValidationData
@@ -917,8 +918,8 @@ module twoWayOptValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [ err ] else []
         let d = Binding.twoWayOptValidate((fail: _ -> _ voption), fail2, validate) |> getValidationData
@@ -982,8 +983,8 @@ module twoWayOptValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [] else [ err ]
         let d = Binding.twoWayOptValidate((fail: _ -> _ voption), fail2, validate) |> getValidationData
@@ -1048,8 +1049,8 @@ module twoWayOptValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [ err ] else []
         let d = Binding.twoWayOptValidate((fail: _ -> _ option), fail2, validate) |> getValidationData
@@ -1114,8 +1115,8 @@ module twoWayOptValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [ err ] else []
         let d = Binding.twoWayOptValidate((fail: _ -> _ option), fail2, validate) |> getValidationData
@@ -1180,8 +1181,8 @@ module twoWayOptValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [] else [ err ]
         let d = Binding.twoWayOptValidate((fail: _ -> _ option), fail2, validate) |> getValidationData
@@ -1252,8 +1253,8 @@ module twoWayOptValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [ err ] else []
         let d = Binding.twoWayOptValidate((fail: _ -> _ voption), (fail: _ -> int), validate) |> getValidationData
@@ -1324,8 +1325,8 @@ module twoWayOptValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [ err ] else []
         let d = Binding.twoWayOptValidate((fail: _ -> _ voption), (fail: _ -> int), validate) |> getValidationData
@@ -1396,8 +1397,8 @@ module twoWayOptValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [] else [ err ]
         let d = Binding.twoWayOptValidate((fail: _ -> _ voption), (fail: _ -> int), validate) |> getValidationData
@@ -1464,8 +1465,8 @@ module twoWayOptValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [ err ] else []
         let d = Binding.twoWayOptValidate((fail: _ -> _ option), (fail: _ -> int), validate) |> getValidationData
@@ -1530,8 +1531,8 @@ module twoWayOptValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [ err ] else []
         let d = Binding.twoWayOptValidate((fail: _ -> _ option), (fail: _ -> int), validate) |> getValidationData
@@ -1596,8 +1597,8 @@ module twoWayOptValidate =
     [<Fact>]
     let ``final validate returns value from original validate`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
-        let! err = GenX.auto<string>
+        let! x = Gen.auto<int>
+        let! err = Gen.auto<string>
 
         let validate x = if x < 0 then [] else [ err ]
         let d = Binding.twoWayOptValidate((fail: _ -> _ option), (fail: _ -> int), validate) |> getValidationData
@@ -1616,7 +1617,7 @@ module cmd =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmd(fail)
         test <@ binding.Name = bindingName @>
       }
@@ -1629,7 +1630,7 @@ module cmd =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmd(obj())
         test <@ binding.Name = bindingName @>
       }
@@ -1645,7 +1646,7 @@ module cmdIf =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdIf(fail, fail)
         test <@ binding.Name = bindingName @>
       }
@@ -1657,7 +1658,7 @@ module cmdIf =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdIf(obj(), fail)
         test <@ binding.Name = bindingName @>
       }
@@ -1670,7 +1671,7 @@ module cmdIf =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdIf(fail: _ -> _ voption)
         test <@ binding.Name = bindingName @>
       }
@@ -1683,7 +1684,7 @@ module cmdIf =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdIf(fail: _ -> _ option)
         test <@ binding.Name = bindingName @>
       }
@@ -1696,7 +1697,7 @@ module cmdIf =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdIf(fail: _ -> Result<_,_>)
         test <@ binding.Name = bindingName @>
       }
@@ -1712,7 +1713,7 @@ module cmdParam =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdParam(fail2)
         test <@ binding.Name = bindingName @>
       }
@@ -1721,8 +1722,8 @@ module cmdParam =
     [<Fact>]
     let ``final exec returns value from original exec wrapped in ValueSome`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) (m: int) = unbox p + string m
         let d = Binding.cmdParam(exec) |> getCmdData
@@ -1734,8 +1735,8 @@ module cmdParam =
     [<Fact>]
     let ``canExec always returns true`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
         let d = Binding.cmdParam(fail2) |> getCmdData
         test <@ d.CanExec (p :> objnull) m = true @>
       }
@@ -1748,7 +1749,7 @@ module cmdParam =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdParam(fail: objnull -> obj)
         test <@ binding.Name = bindingName @>
       }
@@ -1757,8 +1758,8 @@ module cmdParam =
     [<Fact>]
     let ``final exec returns original value wrapped in ValueSome`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) = string p
         let d = Binding.cmdParam(exec) |> getCmdData
@@ -1770,8 +1771,8 @@ module cmdParam =
     [<Fact>]
     let ``canExec always returns true`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
         let d = Binding.cmdParam(fail: objnull -> obj) |> getCmdData
         test <@ d.CanExec (p :> objnull) m = true @>
       }
@@ -1787,7 +1788,7 @@ module cmdParamIf =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdParamIf(fail, fail)
         test <@ binding.Name = bindingName @>
       }
@@ -1796,8 +1797,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final exec returns value from original exec wrapped in ValueSome`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) (m: int) = unbox p + string m
         let d = Binding.cmdParamIf(exec, fail) |> getCmdData
@@ -1809,8 +1810,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final canExec returns value from original canExec`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let canExec (p: objnull) m = (unbox<string> p).Length + m > 0
         let d = Binding.cmdParamIf(fail, canExec) |> getCmdData
@@ -1826,7 +1827,7 @@ module cmdParamIf =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdParamIf(fail2: _ -> _ -> _ voption)
         test <@ binding.Name = bindingName @>
       }
@@ -1835,8 +1836,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final exec returns value from original exec`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) m = (p |> nonNull :?> string).Length + m |> ValueSome |> ValueOption.filter (fun x -> x > 0)
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -1848,8 +1849,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final canExec returns true if original exec returns ValueSome`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) m = (p |> nonNull :?> string).Length + m |> ValueSome
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -1861,8 +1862,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final canExec returns false if original exec returns ValueNone`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (_: objnull) _ = ValueNone
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -1878,7 +1879,7 @@ module cmdParamIf =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdParamIf(fail2: _ -> _ -> _ option)
         test <@ binding.Name = bindingName @>
       }
@@ -1887,8 +1888,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final exec returns value from original exec converted to ValueOption`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) m = (p |> nonNull :?> string).Length + m |> Some |> Option.filter (fun x -> x > 0)
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -1900,8 +1901,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final canExec returns true if original exec returns Some`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) m = (p |> nonNull :?> string).Length + m |> Some
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -1913,8 +1914,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final canExec returns false if original exec returns None`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (_: objnull) _ = None
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -1930,7 +1931,7 @@ module cmdParamIf =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdParamIf(fail2: _ -> _ -> Result<_,_>)
         test <@ binding.Name = bindingName @>
       }
@@ -1939,8 +1940,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final exec returns Ok value from original exec converted to ValueOption`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) m =
           let x = (p |> nonNull :?> string).Length + m
@@ -1954,8 +1955,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final canExec returns true if original exec returns Ok`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) m = (p |> nonNull :?> string).Length + m |> Ok
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -1967,9 +1968,9 @@ module cmdParamIf =
     [<Fact>]
     let ``final canExec returns false if original exec returns Error`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
-        let! err = GenX.auto<byte>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
+        let! err = Gen.auto<byte>
 
         let exec (_: objnull) _ = Error err
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -1985,7 +1986,7 @@ module cmdParamIf =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdParamIf((fail: objnull -> obj), fail)
         test <@ binding.Name = bindingName @>
       }
@@ -1994,8 +1995,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final exec returns value from original exec wrapped in ValueSome`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) = (unbox<string> p).Length
         let d = Binding.cmdParamIf(exec, fail) |> getCmdData
@@ -2007,8 +2008,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final canExec returns value from original canExec`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let canExec (p: objnull) = (unbox<string> p).Length + m > 0
         let d = Binding.cmdParamIf(fail, canExec) |> getCmdData
@@ -2024,7 +2025,7 @@ module cmdParamIf =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdParamIf(fail: _ -> _ voption)
         test <@ binding.Name = bindingName @>
       }
@@ -2033,8 +2034,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final exec returns value from original exec`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) = (p |> nonNull :?> string).Length |> ValueSome |> ValueOption.filter (fun x -> x > 0)
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -2046,8 +2047,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final canExec returns true if original exec returns ValueSome`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) = (p |> nonNull :?> string).Length |> ValueSome
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -2059,8 +2060,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final canExec returns false if original exec returns ValueNone`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (_: objnull) = ValueNone
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -2078,7 +2079,7 @@ module cmdParamIf =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdParamIf(fail: _ -> _ option)
         test <@ binding.Name = bindingName @>
       }
@@ -2087,8 +2088,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final exec returns value from original exec converted to ValueOption`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) = (p |> nonNull :?> string).Length |> Some |> Option.filter (fun x -> x > 0)
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -2100,8 +2101,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final canExec returns true if original exec returns Some`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) = (p |> nonNull :?> string).Length |> Some
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -2113,8 +2114,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final canExec returns false if original exec returns None`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (_: objnull) = None
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -2130,7 +2131,7 @@ module cmdParamIf =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.cmdParamIf(fail: _ -> Result<_,_>)
         test <@ binding.Name = bindingName @>
       }
@@ -2139,8 +2140,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final exec returns Ok value from original exec converted to ValueOption`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) =
           let x = (p |> nonNull :?> string).Length
@@ -2154,8 +2155,8 @@ module cmdParamIf =
     [<Fact>]
     let ``final canExec returns true if original exec returns Ok`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
 
         let exec (p: objnull) = (p |> nonNull :?> string).Length |> Ok
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -2167,9 +2168,9 @@ module cmdParamIf =
     [<Fact>]
     let ``final canExec returns false if original exec returns Error`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string>
-        let! err = GenX.auto<byte>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string>
+        let! err = Gen.auto<byte>
 
         let exec (_: objnull) = Error err
         let d = Binding.cmdParamIf(exec) |> getCmdData
@@ -2188,7 +2189,7 @@ module subModel =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.subModel(fail, [])
         test <@ binding.Name = bindingName @>
       }
@@ -2197,7 +2198,7 @@ module subModel =
     [<Fact>]
     let ``final getModel combines main model and return value of getSubModel, and wraps in ValueSome`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel = string<int>
         let d = Binding.subModel(getSubModel, []) |> getSubModelData
         test <@ d.GetModel x = ((x, getSubModel x) |> box |> ValueSome) @>
@@ -2207,8 +2208,8 @@ module subModel =
     [<Fact>]
     let ``final toMsg simply unboxes`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! x = GenX.auto<int>
+        let! m = Gen.auto<int>
+        let! x = Gen.auto<int>
         let d = Binding.subModel((fun _ -> 0), []) |> getSubModelData
         test <@ d.ToMsg m (box x) = x @>
       }
@@ -2219,7 +2220,7 @@ module subModel =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.subModel(fail, fail, [])
         test <@ binding.Name = bindingName @>
       }
@@ -2228,7 +2229,7 @@ module subModel =
     [<Fact>]
     let ``final getModel combines main model and return value of getSubModel, and wraps in ValueSome`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel = string<int>
         let d = Binding.subModel(getSubModel, fail, []) |> getSubModelData
         test <@ d.GetModel x = ((x, getSubModel x) |> box |> ValueSome) @>
@@ -2238,8 +2239,8 @@ module subModel =
     [<Fact>]
     let ``final toMsg returns value from original toMsg`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! x = GenX.auto<int>
+        let! m = Gen.auto<int>
+        let! x = Gen.auto<int>
 
         let toMsg = string<int>
         let d = Binding.subModel((fun _ -> 0), toMsg, []) |> getSubModelData
@@ -2254,7 +2255,7 @@ module subModel =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.subModel(fail, fail, fail, [])
         test <@ binding.Name = bindingName @>
       }
@@ -2263,7 +2264,7 @@ module subModel =
     [<Fact>]
     let ``final getModel calls toBindingModel on main model and return value of getSubModel, and wraps in ValueSome`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel = string<int>
         let toBindingModel (m: int, s: string) = m + s.Length
         let d = Binding.subModel(getSubModel, toBindingModel, fail, []) |> getSubModelData
@@ -2274,8 +2275,8 @@ module subModel =
     [<Fact>]
     let ``final toMsg returns value from original toMsg`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! x = GenX.auto<int>
+        let! m = Gen.auto<int>
+        let! x = Gen.auto<int>
 
         let toMsg = string<int>
         let d = Binding.subModel((fun _ -> 0), (fun _ -> 0), toMsg, []) |> getSubModelData
@@ -2294,7 +2295,7 @@ module subModelOpt =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.subModelOpt((fail: _ -> _ voption), [])
         test <@ binding.Name = bindingName @>
       }
@@ -2303,7 +2304,7 @@ module subModelOpt =
     [<Fact>]
     let ``final getModel combines main model and inner return value of getSubModel if ValueSome`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel = string >> ValueSome
         let d = Binding.subModelOpt(getSubModel, []) |> getSubModelData
         test <@ d.GetModel x = ((x, (getSubModel x).Value) |> box |> nonNull |> ValueSome) @>
@@ -2313,7 +2314,7 @@ module subModelOpt =
     [<Fact>]
     let ``final getModel returns ValueNone if getSubModel returns ValueNone`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel (_: int) : string voption = ValueNone
         let d = Binding.subModelOpt(getSubModel, []) |> getSubModelData
         test <@ d.GetModel x = ValueNone @>
@@ -2323,8 +2324,8 @@ module subModelOpt =
     [<Fact>]
     let ``final toMsg simply unboxes`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! x = GenX.auto<int>
+        let! m = Gen.auto<int>
+        let! x = Gen.auto<int>
         let d = Binding.subModelOpt((fun _ -> ValueSome 0), []) |> getSubModelData
         test <@ d.ToMsg m (box x) = x @>
       }
@@ -2337,7 +2338,7 @@ module subModelOpt =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.subModelOpt((fail: _ -> _ option), [])
         test <@ binding.Name = bindingName @>
       }
@@ -2346,7 +2347,7 @@ module subModelOpt =
     [<Fact>]
     let ``final getModel combines main model and inner return value of getSubModel if ValueSome`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel = string >> Some
         let d = Binding.subModelOpt(getSubModel, []) |> getSubModelData
         test <@ d.GetModel x = ((x, (getSubModel x).Value) |> box |> nonNull |> ValueSome) @>
@@ -2356,7 +2357,7 @@ module subModelOpt =
     [<Fact>]
     let ``final getModel returns ValueNone if getSubModel returns ValueNone`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel (_: int) : string option = None
         let d = Binding.subModelOpt(getSubModel, []) |> getSubModelData
         test <@ d.GetModel x = ValueNone @>
@@ -2366,8 +2367,8 @@ module subModelOpt =
     [<Fact>]
     let ``final toMsg simply unboxes`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! x = GenX.auto<int>
+        let! m = Gen.auto<int>
+        let! x = Gen.auto<int>
         let d = Binding.subModelOpt((fun _ -> Some 0), []) |> getSubModelData
         test <@ d.ToMsg m (box x) = x @>
       }
@@ -2379,7 +2380,7 @@ module subModelOpt =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.subModelOpt((fail: _ -> _ voption), fail, [])
         test <@ binding.Name = bindingName @>
       }
@@ -2388,7 +2389,7 @@ module subModelOpt =
     [<Fact>]
     let ``final getModel combines main model and inner return value of getSubModel if ValueSome`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel = string >> ValueSome
         let d = Binding.subModelOpt(getSubModel, fail, []) |> getSubModelData
         test <@ d.GetModel x = ((x, (getSubModel x).Value) |> box |> nonNull |> ValueSome) @>
@@ -2398,7 +2399,7 @@ module subModelOpt =
     [<Fact>]
     let ``final getModel returns ValueNone if getSubModel returns ValueNone`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel (_: int) : string voption = ValueNone
         let d = Binding.subModelOpt(getSubModel, fail, []) |> getSubModelData
         test <@ d.GetModel x = ValueNone @>
@@ -2408,8 +2409,8 @@ module subModelOpt =
     [<Fact>]
     let ``final toMsg returns value from original toMsg`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! x = GenX.auto<int>
+        let! m = Gen.auto<int>
+        let! x = Gen.auto<int>
 
         let toMsg = string<int>
         let d = Binding.subModelOpt((fun _ -> ValueSome 0), toMsg, []) |> getSubModelData
@@ -2425,7 +2426,7 @@ module subModelOpt =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.subModelOpt((fail: _ -> _ option), fail, [])
         test <@ binding.Name = bindingName @>
       }
@@ -2434,7 +2435,7 @@ module subModelOpt =
     [<Fact>]
     let ``final getModel combines main model and inner return value of getSubModel if ValueSome`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel = string >> Some
         let d = Binding.subModelOpt(getSubModel, fail, []) |> getSubModelData
         test <@ d.GetModel x = ((x, (getSubModel x).Value) |> box |> nonNull |> ValueSome) @>
@@ -2444,7 +2445,7 @@ module subModelOpt =
     [<Fact>]
     let ``final getModel returns ValueNone if getSubModel returns ValueNone`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel (_: int) : string option = None
         let d = Binding.subModelOpt(getSubModel, fail, []) |> getSubModelData
         test <@ d.GetModel x = ValueNone @>
@@ -2454,8 +2455,8 @@ module subModelOpt =
     [<Fact>]
     let ``final toMsg returns value from original toMsg`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! x = GenX.auto<int>
+        let! m = Gen.auto<int>
+        let! x = Gen.auto<int>
 
         let toMsg = string<int>
         let d = Binding.subModelOpt((fun _ -> Some 0), toMsg, []) |> getSubModelData
@@ -2470,7 +2471,7 @@ module subModelOpt =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.subModelOpt((fail: _ -> _ voption), fail, [])
         test <@ binding.Name = bindingName @>
       }
@@ -2479,7 +2480,7 @@ module subModelOpt =
     [<Fact>]
     let ``final getModel calls toBindingModel on main model and inner return value of getSubModel if ValueSome`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel = string >> ValueSome
         let toBindingModel (m: int, s: string) = m + s.Length
         let d = Binding.subModelOpt(getSubModel, toBindingModel, fail, []) |> getSubModelData
@@ -2490,7 +2491,7 @@ module subModelOpt =
     [<Fact>]
     let ``final getModel returns ValueNone if getSubModel returns ValueNone`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel (_: int) : string voption = ValueNone
         let d = Binding.subModelOpt(getSubModel, fail, fail, []) |> getSubModelData
         test <@ d.GetModel x = ValueNone @>
@@ -2500,8 +2501,8 @@ module subModelOpt =
     [<Fact>]
     let ``final toMsg returns value from original toMsg`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! x = GenX.auto<int>
+        let! m = Gen.auto<int>
+        let! x = Gen.auto<int>
 
         let toMsg = string<int>
         let d = Binding.subModelOpt((fun _ -> ValueSome 0), (fun _ -> ValueSome 0), toMsg, []) |> getSubModelData
@@ -2517,7 +2518,7 @@ module subModelOpt =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.subModelOpt((fail: _ -> _ option), fail, fail, [])
         test <@ binding.Name = bindingName @>
       }
@@ -2526,7 +2527,7 @@ module subModelOpt =
     [<Fact>]
     let ``final getModel calls toBindingModel on main model and inner return value of getSubModel if Some`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel = string >> Some
         let toBindingModel (m: int, s: string) = m + s.Length
         let d = Binding.subModelOpt(getSubModel, toBindingModel, fail, []) |> getSubModelData
@@ -2537,7 +2538,7 @@ module subModelOpt =
     [<Fact>]
     let ``final getModel returns ValueNone if getSubModel returns ValueNone`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let getSubModel (_: int) : string option = None
         let d = Binding.subModelOpt(getSubModel, fail, fail, []) |> getSubModelData
         test <@ d.GetModel x = ValueNone @>
@@ -2547,8 +2548,8 @@ module subModelOpt =
     [<Fact>]
     let ``final toMsg returns value from original toMsg`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! x = GenX.auto<int>
+        let! m = Gen.auto<int>
+        let! x = Gen.auto<int>
 
         let toMsg = string<int>
         let d = Binding.subModelOpt((fun _ -> Some 0), (fun _ _ -> Some 0), toMsg, []) |> getSubModelData
@@ -2566,7 +2567,7 @@ module subModelSeqKeyed =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.subModelSeq(fail, fail, [])
         test <@ binding.Name = bindingName @>
       }
@@ -2575,7 +2576,7 @@ module subModelSeqKeyed =
     [<Fact>]
     let ``final getModels returns tuples of the items returned by getSubModels and the main model`` () =
       Property.check <| property {
-        let! m = GenX.auto<string>
+        let! m = Gen.auto<string>
         let getSubModels : string -> char list = Seq.toList
         let d = Binding.subModelSeq(getSubModels, fail, []) |> getSubModelSeqKeyedData
         test <@ d.GetSubModels m |> Seq.map unbox |> Seq.toList = (m |> getSubModels |> List.map (fun s -> m, s)) @>
@@ -2585,7 +2586,7 @@ module subModelSeqKeyed =
     [<Fact>]
     let ``final getId returns the ID of each element in final getModels`` () =
       Property.check <| property {
-        let! m = GenX.auto<string>
+        let! m = Gen.auto<string>
         let getSubModels : string -> char list = Seq.toList
         let getId : char -> string = string
         let d = Binding.subModelSeq(getSubModels, getId, []) |> getSubModelSeqKeyedData
@@ -2599,7 +2600,7 @@ module subModelSeqKeyed =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.subModelSeq(fail, fail, fail, [])
         test <@ binding.Name = bindingName @>
       }
@@ -2608,7 +2609,7 @@ module subModelSeqKeyed =
     [<Fact>]
     let ``final getModels returns tuples of the items returned by getSubModels and the main model`` () =
       Property.check <| property {
-        let! m = GenX.auto<string>
+        let! m = Gen.auto<string>
         let getSubModels : string -> char list = Seq.toList
         let d = Binding.subModelSeq(getSubModels, fail, fail, []) |> getSubModelSeqKeyedData
         test <@ d.GetSubModels m |> Seq.map unbox |> Seq.toList = (m |> getSubModels |> List.map (fun s -> m, s)) @>
@@ -2618,7 +2619,7 @@ module subModelSeqKeyed =
     [<Fact>]
     let ``final getId returns the ID of each element in final getModels`` () =
       Property.check <| property {
-        let! m = GenX.auto<string>
+        let! m = Gen.auto<string>
         let getSubModels : string -> char list = Seq.toList
         let getId : char -> string = string
         let d = Binding.subModelSeq(getSubModels, getId, fail, []) |> getSubModelSeqKeyedData
@@ -2632,7 +2633,7 @@ module subModelSeqKeyed =
       [<Fact>]
       let ``sets the correct binding name`` () =
         Property.check <| property {
-          let! bindingName = GenX.auto<string>
+          let! bindingName = Gen.auto<string>
           let binding = bindingName |> Binding.subModelSeq(fail, fail, fail, fail, bindings = [])
           test <@ binding.Name = bindingName @>
         }
@@ -2641,7 +2642,7 @@ module subModelSeqKeyed =
       [<Fact>]
       let ``final getModels returns output of toBindingModel called with tuples of the items returned by getSubModels and the main model`` () =
         Property.check <| property {
-          let! m = GenX.auto<string>
+          let! m = Gen.auto<string>
           let getSubModels : string -> char list = Seq.toList
           let toBindingModel (m: string, c: char) = (m + string c).Length
           let d = Binding.subModelSeq(getSubModels, toBindingModel, fail, fail, []) |> getSubModelSeqKeyedData
@@ -2652,7 +2653,7 @@ module subModelSeqKeyed =
       [<Fact>]
       let ``final getId returns the ID of each element in final getModels`` () =
         Property.check <| property {
-          let! m = GenX.auto<string>
+          let! m = Gen.auto<string>
           let getSubModels : string -> char list = Seq.toList
           let toBindingModel (m: string, c: char) = (m + string c).Length
           let getId i = i * 2
@@ -2671,7 +2672,7 @@ module subModelSelectedItem =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.subModelSelectedItem("", (fail: _ -> _ voption), fail2)
         test <@ binding.Name = bindingName @>
       }
@@ -2680,7 +2681,7 @@ module subModelSelectedItem =
     [<Fact>]
     let ``sets the correct subModelSeqBindingName`` () =
       Property.check <| property {
-        let! name = GenX.auto<string>
+        let! name = Gen.auto<string>
         let d = Binding.subModelSelectedItem(name, (fail: _ -> _ voption), fail2) |> getSubModelSelectedItemData
         test <@ d.SubModelSeqBindingName = name @>
       }
@@ -2689,7 +2690,7 @@ module subModelSelectedItem =
     [<Fact>]
     let ``final get returns value from original get`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let! useNone = Gen.bool
         let get (x: int) = if useNone then ValueNone else x |> string |> ValueSome
         let d = Binding.subModelSelectedItem("", get, fail2) |> getSubModelSelectedItemData
@@ -2700,8 +2701,8 @@ module subModelSelectedItem =
     [<Fact>]
     let ``final set returns value from original set`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string voption>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string voption>
         let get _ = ValueNone
         let set (p: string voption) m = p |> ValueOption.map (fun p -> p.Length + m |> string)
         let d = Binding.subModelSelectedItem("", get, set) |> getSubModelSelectedItemData
@@ -2715,7 +2716,7 @@ module subModelSelectedItem =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.subModelSelectedItem("", (fail: _ -> _ option), fail2)
         test <@ binding.Name = bindingName @>
       }
@@ -2724,7 +2725,7 @@ module subModelSelectedItem =
     [<Fact>]
     let ``sets the correct subModelSeqBindingName`` () =
       Property.check <| property {
-        let! name = GenX.auto<string>
+        let! name = Gen.auto<string>
         let d = Binding.subModelSelectedItem(name, (fail: _ -> _ option), fail2) |> getSubModelSelectedItemData
         test <@ d.SubModelSeqBindingName = name @>
       }
@@ -2733,7 +2734,7 @@ module subModelSelectedItem =
     [<Fact>]
     let ``final get returns value from original get converted to ValueOption`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let! useNone = Gen.bool
         let get (x: int) = if useNone then None else x |> string |> Some
         let d = Binding.subModelSelectedItem("", get, fail2) |> getSubModelSelectedItemData
@@ -2744,8 +2745,8 @@ module subModelSelectedItem =
     [<Fact>]
     let ``final set returns value from original set`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string option>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string option>
         let get _ = None
         let set (p: string option) m = p |> ValueOption.ofOption |> ValueOption.map (fun p -> p.Length + m |> string)
         let d = Binding.subModelSelectedItem("", get, set) |> getSubModelSelectedItemData
@@ -2759,7 +2760,7 @@ module subModelSelectedItem =
       [<Fact>]
       let ``sets the correct binding name`` () =
         Property.check <| property {
-          let! bindingName = GenX.auto<string>
+          let! bindingName = Gen.auto<string>
           let binding = bindingName |> Binding.subModelSelectedItem("", (fail: _ -> _ voption), (fail: _ -> obj))
           test <@ binding.Name = bindingName @>
         }
@@ -2768,7 +2769,7 @@ module subModelSelectedItem =
       [<Fact>]
       let ``sets the correct subModelSeqBindingName`` () =
         Property.check <| property {
-          let! name = GenX.auto<string>
+          let! name = Gen.auto<string>
           let d = Binding.subModelSelectedItem(name, (fail: _ -> _ voption), (fail: _ -> obj)) |> getSubModelSelectedItemData
           test <@ d.SubModelSeqBindingName = name @>
         }
@@ -2777,7 +2778,7 @@ module subModelSelectedItem =
       [<Fact>]
       let ``final get returns value from original get`` () =
         Property.check <| property {
-          let! x = GenX.auto<int>
+          let! x = Gen.auto<int>
           let! useNone = Gen.bool
           let get (x: int) = if useNone then ValueNone else x |> string |> ValueSome
           let d = Binding.subModelSelectedItem("", get, (fail: _ -> obj)) |> getSubModelSelectedItemData
@@ -2788,8 +2789,8 @@ module subModelSelectedItem =
       [<Fact>]
       let ``final set returns value from original set`` () =
         Property.check <| property {
-          let! m = GenX.auto<int>
-          let! p = GenX.auto<string voption>
+          let! m = Gen.auto<int>
+          let! p = Gen.auto<string voption>
           let get _ = ValueNone
           let set (p: string voption) = p |> ValueOption.map (fun p -> p.Length |> string)
           let d = Binding.subModelSelectedItem("", get, set) |> getSubModelSelectedItemData
@@ -2803,7 +2804,7 @@ module subModelSelectedItem =
     [<Fact>]
     let ``sets the correct binding name`` () =
       Property.check <| property {
-        let! bindingName = GenX.auto<string>
+        let! bindingName = Gen.auto<string>
         let binding = bindingName |> Binding.subModelSelectedItem("", (fail: _ -> _ option), (fail: _ -> obj))
         test <@ binding.Name = bindingName @>
       }
@@ -2812,7 +2813,7 @@ module subModelSelectedItem =
     [<Fact>]
     let ``sets the correct subModelSeqBindingName`` () =
       Property.check <| property {
-        let! name = GenX.auto<string>
+        let! name = Gen.auto<string>
         let d = Binding.subModelSelectedItem(name, (fail: _ -> _ option), (fail: _ -> obj)) |> getSubModelSelectedItemData
         test <@ d.SubModelSeqBindingName = name @>
       }
@@ -2821,7 +2822,7 @@ module subModelSelectedItem =
     [<Fact>]
     let ``final get returns value from original get converted to ValueOption`` () =
       Property.check <| property {
-        let! x = GenX.auto<int>
+        let! x = Gen.auto<int>
         let! useNone = Gen.bool
         let get (x: int) = if useNone then None else x |> string |> Some
         let d = Binding.subModelSelectedItem("", get, (fail: _ -> obj)) |> getSubModelSelectedItemData
@@ -2832,8 +2833,8 @@ module subModelSelectedItem =
     [<Fact>]
     let ``final set returns value from original set`` () =
       Property.check <| property {
-        let! m = GenX.auto<int>
-        let! p = GenX.auto<string option>
+        let! m = Gen.auto<int>
+        let! p = Gen.auto<string option>
         let get _ = None
         let set (p: string option) = p  |> ValueOption.ofOption |> ValueOption.map (fun p -> p.Length |> string)
         let d = Binding.subModelSelectedItem("", get, set) |> getSubModelSelectedItemData
@@ -2849,7 +2850,7 @@ module sorting =
   [<Fact>]
     let ``SubModelSelectedItemData sorted last`` () =
       Property.check <| property {
-        let! s = GenX.auto<string>
+        let! s = Gen.auto<string>
         let data =
           [ SubModelSelectedItemData { Get = fail; Set = fail2; SubModelSeqBindingName = s }
             SubModelSeqKeyedData { GetSubModels = fail; BmToId = fail; CreateViewModel = fail; CreateCollection = fail; UpdateViewModel = fail; ToMsg = fail; VmToId = fail }

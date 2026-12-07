@@ -4,6 +4,7 @@ open System
 
 open Xunit
 open Hedgehog
+open Hedgehog.FSharp
 open Swensen.Unquote
 
 open Elmish.Uno
@@ -50,11 +51,11 @@ module Get =
 
   [<Fact>]
   let ``get succeeds for various types`` () =
-    GenX.auto<float> |> check
-    GenX.auto<int32> |> check
-    GenX.auto<Guid> |> check
-    GenX.auto<string> |> GenX.withNull |> check
-    GenX.auto<obj> |> GenX.withNull |> check
+    Gen.auto<float> |> check
+    Gen.auto<int32> |> check
+    Gen.auto<Guid> |> check
+    Gen.auto<string> |> Gen.withNull |> check
+    Gen.auto<obj> |> Gen.withNull |> check
 
 
   [<Fact>]
@@ -80,7 +81,7 @@ module Set =
   let check<'a when 'a : equality and 'a : not null> (g: Gen<'a>) =
     Property.check <| property {
       let! initialModel = g
-      let! newModel = g |> GenX.notEqualTo initialModel
+      let! newModel = g |> Gen.notEqualTo initialModel
 
       let model = ref initialModel
       let dispatch msg = model.Value <- msg
@@ -98,11 +99,11 @@ module Set =
 
   [<Fact>]
   let ``set successful for various types`` () =
-    GenX.auto<float> |> check
-    GenX.auto<int32> |> check
-    GenX.auto<Guid> |> check
-    GenX.auto<string> |> GenX.withNull |> check
-    GenX.auto<obj> |> GenX.withNull |> check
+    Gen.auto<float> |> check
+    Gen.auto<int32> |> check
+    Gen.auto<Guid> |> check
+    Gen.auto<string> |> Gen.withNull |> check
+    Gen.auto<obj> |> Gen.withNull |> check
 
 
 module Update =
@@ -110,7 +111,7 @@ module Update =
   let check<'a when 'a : equality and 'a : not null> (g: Gen<'a>) =
     Property.check <| property {
       let! initialModel = g
-      let! newModel = g |> GenX.notEqualTo initialModel
+      let! newModel = g |> Gen.notEqualTo initialModel
 
       let model = ref initialModel
       let dispatch msg = failwith $"Should not dispatch message {msg}"
@@ -130,8 +131,8 @@ module Update =
 
   [<Fact>]
   let ``update successful for various types`` () =
-    GenX.auto<float> |> check
-    GenX.auto<int32> |> check
-    GenX.auto<Guid> |> check
-    GenX.auto<string> |> GenX.withNull |> check
-    GenX.auto<obj> |> GenX.withNull |> check
+    Gen.auto<float> |> check
+    Gen.auto<int32> |> check
+    Gen.auto<Guid> |> check
+    Gen.auto<string> |> Gen.withNull |> check
+    Gen.auto<obj> |> Gen.withNull |> check

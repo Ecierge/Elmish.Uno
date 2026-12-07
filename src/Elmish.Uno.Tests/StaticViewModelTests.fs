@@ -9,6 +9,7 @@ open System.Windows.Input
 
 open Xunit
 open Hedgehog
+open Hedgehog.FSharp
 open Swensen.Unquote
 
 open Elmish.Uno
@@ -149,8 +150,8 @@ module OneWay =
   [<Fact>]
   let ``when retrieved, should always return the value returned by get`` () =
     Property.check <| property {
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string<int>
 
@@ -168,8 +169,8 @@ module OneWay =
   [<Fact>]
   let ``when model is updated, should trigger PC once iff the return value of get changes`` () =
     Property.check <| property {
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string<int>
 
@@ -191,7 +192,7 @@ module OneWay =
       | _ -> a
 
     Property.check <| property {
-      let! m = GenX.auto<int>
+      let! m = Gen.auto<int>
 
       let binding = (oneWay id >> Binding.addSticky isEven) TestVm.GetPropertyName
       let vm = TestVm(m, binding)
@@ -208,7 +209,7 @@ module OneWayLazy =
   [<Fact>]
   let ``when retrieved initially, should return the value returned by map`` () =
     Property.check <| property {
-      let! m = GenX.auto<int>
+      let! m = Gen.auto<int>
 
       let get = string<int>
       let equals = (=)
@@ -224,8 +225,8 @@ module OneWayLazy =
   [<Fact>]
   let ``when retrieved after update and equals returns false, should return the value returned by map`` () =
     Property.check <| property {
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string<int>
       let equals _ _ = false
@@ -242,8 +243,8 @@ module OneWayLazy =
   [<Fact>]
   let ``when retrieved after update and equals returns true, should return the previous value returned by map`` () =
     Property.check <| property {
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string<int>
       let equals _ _ = true
@@ -261,8 +262,8 @@ module OneWayLazy =
   [<Fact>]
   let ``when retrieved, updated, and retrieved again, should call map once after the update iff equals returns false`` () =
     Property.check <| property {
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
       let! eq = Gen.bool
 
       let get = string
@@ -284,8 +285,8 @@ module OneWayLazy =
   [<Fact>]
   let ``map should never be called during model update`` () =
     Property.check <| property {
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string
       let equals = (=)
@@ -306,8 +307,8 @@ module OneWayLazy =
   [<Fact>]
   let ``when retrieved several times between updates, map is called at most once`` () =
     Property.check <| property {
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
 
       let get = string
       let equals = (=)
@@ -331,8 +332,8 @@ module OneWayLazy =
   [<Fact>]
   let ``when model is updated, should trigger PC once iff equals is false`` () =
     Property.check <| property {
-      let! m1 = GenX.auto<int>
-      let! m2 = GenX.auto<int>
+      let! m1 = Gen.auto<int>
+      let! m2 = Gen.auto<int>
       let! eq = Gen.bool
 
       let get = string
