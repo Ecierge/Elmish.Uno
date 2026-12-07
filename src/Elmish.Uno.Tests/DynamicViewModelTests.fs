@@ -845,6 +845,9 @@ module EntityValidation =
     vm.GetErrors name |> Seq.cast<string> |> Seq.toList
 
 
+  /// <summary>
+  /// The same as for a <see cref="ViewModelBase"/>, with the validation added through <see cref="Binding.entityValidation"/>.
+  /// </summary>
   [<Fact>]
   let ``GetErrors must return the entity-level errors for null and for an empty name`` () =
     let vm = TestVm((2, 1), entityBinding)
@@ -859,6 +862,7 @@ module EntityValidation =
     test <@ errorsOf vm' "" = [] @>
 
 
+  /// A listener reads the first values when it subscribes, so errors of the initial model are not a change.
   [<Fact>]
   let ``when the model has errors from the start, HasErrors must be true without triggering PC or EC`` () =
     let vm = TestVm((2, 1), entityBinding)
@@ -868,6 +872,7 @@ module EntityValidation =
     test <@ vm.NumEcTriggersFor "" = 0 @>
 
 
+  /// A control reads the errors again on every notification, so an update that leaves them as they were raises none.
   [<Fact>]
   let ``when the errors change, must trigger EC for the empty name once per change`` () =
     let vm = TestVm((1, 2), entityBinding)
@@ -885,6 +890,10 @@ module EntityValidation =
     test <@ vm.NumEcTriggersFor "" = 2 @>
 
 
+  /// <summary>
+  /// Errors of the whole model make a view model invalid like the errors of a property, so a Save button
+  /// that follows <see cref="INotifyDataErrorInfo.HasErrors"/> must see them.
+  /// </summary>
   [<Fact>]
   let ``HasErrors must include the entity-level errors and trigger PC once per change`` () =
     let vm = TestVm((1, 2), entityBinding)
@@ -907,6 +916,8 @@ module EntityValidation =
     test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
 
 
+  /// The validation is built on a binding with the empty name. That binding raises no property change,
+  /// while the other bindings raise theirs as usual.
   [<Fact>]
   let ``must never trigger PC for the empty name, because it means that all properties changed`` () =
     let vm = TestVm((1, 2), [ oneWay fst "A"; entityBinding ])
@@ -919,6 +930,7 @@ module EntityValidation =
     test <@ vm.NumPcTriggersFor "A" = 3 @>
 
 
+  /// A control that shows the errors of one property must not show the errors of the whole model, and the other way round.
   [<Fact>]
   let ``entity-level errors and the errors of a property must not mix`` () =
     let propertyBinding =
@@ -1359,6 +1371,9 @@ module SubModelErrors =
   let private hasErrors (vm: obj) = (vm :?> INotifyDataErrorInfo).HasErrors
 
 
+  /// <summary>
+  /// Counting must be asked for with <see cref="Binding.addSubModelErrors"/>, so existing view models behave as before.
+  /// </summary>
   [<Fact>]
   let ``without addSubModelErrors, the errors of the child must not count`` () =
     let vm = TestVm(-1, optionalChild "Child")
@@ -1373,6 +1388,7 @@ module SubModelErrors =
     test <@ vm.NumPcTriggersFor "HasErrors" = 0 @>
 
 
+  /// A listener reads the first value when it subscribes, so errors that a child has from the start are not a change.
   [<Fact>]
   let ``when the child has errors from the start, HasErrors of the parent must be true without triggering PC`` () =
     let vm = TestVm(-1, optionalChild "Child" |> Binding.addSubModelErrors)
@@ -1381,6 +1397,7 @@ module SubModelErrors =
     test <@ vm.NumPcTriggersFor "HasErrors" = 0 @>
 
 
+  /// The parent updates the child during its own update and compares once at the end.
   [<Fact>]
   let ``subModel: when the child gets and loses errors, HasErrors of the parent must follow and trigger PC once per change`` () =
     let vm = TestVm(1, optionalChild "Child" |> Binding.addSubModelErrors)
@@ -1404,6 +1421,7 @@ module SubModelErrors =
     test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
 
 
+  /// A child that an update creates or removes changes the result, as a child does that changes its errors.
   [<Fact>]
   let ``subModelOpt: when a child with errors appears and disappears, HasErrors of the parent must follow`` () =
     let vm = TestVm(0, optionalChild "Child" |> Binding.addSubModelErrors)
@@ -1420,6 +1438,10 @@ module SubModelErrors =
     test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
 
 
+  /// <summary>
+  /// <see cref="INotifyDataErrorInfo.HasErrors"/> says whether any child has errors,
+  /// so a second child with errors does not change it.
+  /// </summary>
   [<Fact>]
   let ``subModelSeq: when a child gets and loses errors, HasErrors of the parent must follow and trigger PC once per change`` () =
     let vm = TestVm([ 1; 2 ], items "Items" |> Binding.addSubModelErrors)
@@ -1443,6 +1465,10 @@ module SubModelErrors =
     test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
 
 
+  /// <summary>
+  /// A view model with a child for each type of an entity counts only the child of the selected type,
+  /// so a change of the selection alone can change <see cref="INotifyDataErrorInfo.HasErrors"/>.
+  /// </summary>
   [<Fact>]
   let ``addSubModelErrorsWhen: when the predicate changes, HasErrors of the parent must follow and trigger PC once per change`` () =
     let vm = TestVm((-1, false), childThatCountsWhen "Child" |> Binding.addSubModelErrorsWhen snd)
@@ -1466,6 +1492,10 @@ module SubModelErrors =
     test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
 
 
+  /// <summary>
+  /// <see cref="Binding.addLazy"/> wraps the binding in a layer of its own. The predicate must get the model
+  /// whether the marker is above or below that layer.
+  /// </summary>
   [<Fact>]
   let ``addSubModelErrorsWhen: the order relative to addLazy must not matter`` () =
     let before = childThatCountsWhen "Child" |> Binding.addSubModelErrorsWhen snd |> Binding.addLazy (=)
@@ -1483,6 +1513,7 @@ module SubModelErrors =
       test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
 
 
+  /// A marker in the wrong place would silently do nothing, so the view model logs an error that names the binding.
   [<Fact>]
   let ``when the marker is on a binding that creates no child view models, it must be ignored and an error must be logged`` () =
     let logger = ErrorLogger()
@@ -1495,6 +1526,9 @@ module SubModelErrors =
     test <@ logger.Errors[0].Contains "Text" @>
 
 
+  /// <summary>
+  /// XAML reads <see cref="INotifyDataErrorInfo.HasErrors"/> often, so counting a child must not make a read allocate.
+  /// </summary>
   [<Fact>]
   let ``HasErrors with a counted child must not allocate`` () =
     let withErrors = TestVm(-1, optionalChild "Child" |> Binding.addSubModelErrors) :> INotifyDataErrorInfo
@@ -1509,6 +1543,11 @@ module SubModelErrors =
     test <@ allocatedWithoutErrors = 0L @>
 
 
+  /// <summary>
+  /// Below <see cref="Binding.addLazy"/> or <see cref="Binding.alterMsgStream"/> the predicate takes the model
+  /// through that layer, which boxes a value type. The view model therefore calls the predicate when the model changes,
+  /// and not on every read of <see cref="INotifyDataErrorInfo.HasErrors"/>.
+  /// </summary>
   [<Fact>]
   let ``HasErrors must not allocate when the marker is below addLazy or alterMsgStream`` () =
     // The model is an int, so reading it through the Get of such a layer would box it

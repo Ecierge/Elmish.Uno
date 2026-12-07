@@ -152,7 +152,7 @@ type internal ChildVm(args: ViewModelArgs<int, string>) =
 
   member vm.Value = vm.Get (Binding.OneWayT.id "Value" |> Binding.addValidation ChildVm.ErrorsOfValue)
 
-/// A static view model whose child has the model of its parent, and the errors of the child count in HasErrors.
+/// <summary>A static view model whose child has the model of its parent, and the errors of the child count in <see cref="ViewModelBase.HasErrors"/>.</summary>
 type internal ParentVm(args: ViewModelArgs<int, string>) =
   inherit ViewModelBase<int, string>(args)
 
@@ -160,7 +160,7 @@ type internal ParentVm(args: ViewModelArgs<int, string>) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
-/// A static view model whose child exists while the model is not zero, and the errors of the child count in HasErrors.
+/// <summary>A static view model whose child exists while the model is not zero, and the errors of the child count in <see cref="ViewModelBase.HasErrors"/>.</summary>
 type internal OptionalParentVm(args: ViewModelArgs<int, string>) =
   inherit ViewModelBase<int, string>(args)
 
@@ -172,7 +172,7 @@ type internal OptionalParentVm(args: ViewModelArgs<int, string>) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
-/// A static view model whose child has a child of its own, and the errors of the child count in HasErrors.
+/// <summary>A static view model whose child has a child of its own, and the errors of the child count in <see cref="ViewModelBase.HasErrors"/>.</summary>
 type internal GrandparentVm(args: ViewModelArgs<int, string>) =
   inherit ViewModelBase<int, string>(args)
 
@@ -192,7 +192,7 @@ type internal PairVm(model: int * int) as vm =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
-/// A static view model that registers its rule in the constructor, for a subclass that overrides HasErrors.
+/// <summary>A static view model that registers its rule in the constructor, for a subclass that overrides <see cref="ViewModelBase.HasErrors"/>.</summary>
 type internal RuleBaseVm(model: int) as vm =
   inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
 
@@ -200,7 +200,7 @@ type internal RuleBaseVm(model: int) as vm =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
-/// A subclass whose override of HasErrors reads a field, which is not set yet while the base class is being constructed.
+/// <summary>A subclass whose override of <see cref="ViewModelBase.HasErrors"/> reads a field, which is not set yet while the base class is being constructed.</summary>
 type internal DerivedRuleVm(model: int) =
   inherit RuleBaseVm(model)
 
@@ -251,7 +251,7 @@ type internal ForcedParentVm(args: ViewModelArgs<int, string>) =
 
   member vm.Child = vm.Get (Binding.SubModelT.req ForcedChildVm "Child" |> Binding.addSubModelErrors)
 
-/// A static view model whose child view models are in one collection that the factory makes, and their errors count in HasErrors.
+/// <summary>A static view model whose child view models are in one collection that the factory makes, and their errors count in <see cref="ViewModelBase.HasErrors"/>.</summary>
 type internal CollectionParentVm(args: ViewModelArgs<int, string>, createChildren: ViewModelArgs<int, string> -> seq<ChildVm>) =
   inherit ViewModelBase<int, string>(args)
 
@@ -267,7 +267,7 @@ type internal OddChildVm(args: ViewModelArgs<int, string>) =
 
   member vm.Value = vm.Get (Binding.OneWayT.id "Value" |> Binding.addValidation OddChildVm.ErrorsOfValue)
 
-/// A static view model with a validated binding of its own and a child whose errors count in HasErrors.
+/// <summary>A static view model with a validated binding of its own and a child whose errors count in <see cref="ViewModelBase.HasErrors"/>.</summary>
 type internal ParentWithOwnRuleVm(args: ViewModelArgs<int, string>) =
   inherit ViewModelBase<int, string>(args)
 
@@ -279,7 +279,7 @@ type internal ParentWithOwnRuleVm(args: ViewModelArgs<int, string>) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
-/// A child view model that is not a ViewModelBase and announces its errors through ErrorsChanged only.
+/// <summary>A child view model that is not a <see cref="ViewModelBase"/> and announces its errors through <see cref="INotifyDataErrorInfo.ErrorsChanged"/> only.</summary>
 type internal OwnChildVm(args: ViewModelArgs<int, string>) =
   let errorsChanged = DelegateEvent<EventHandler<DataErrorsChangedEventArgs>>()
   let mutable errors : string list = []
@@ -298,7 +298,7 @@ type internal OwnChildVm(args: ViewModelArgs<int, string>) =
     member _.HasErrors = not errors.IsEmpty
     member _.GetErrors _ = errors :> System.Collections.IEnumerable
 
-/// A static view model whose child is not a ViewModelBase, and the errors of the child count in HasErrors.
+/// <summary>A static view model whose child is not a <see cref="ViewModelBase"/>, and the errors of the child count in <see cref="ViewModelBase.HasErrors"/>.</summary>
 type internal OwnChildParentVm(args: ViewModelArgs<int, string>) =
   inherit ViewModelBase<int, string>(args)
 
@@ -849,7 +849,7 @@ module SubModelErrors =
   // Upcasts and not Seq.ofArray, which returns a lazy sequence over the array
   let private asArray (vms: ChildVm array) = vms :> seq<ChildVm>
 
-  /// The kinds of collection that the factory of SubModelT.seq can return, by name
+  /// <summary>The kinds of collection that the factory of <see cref="Binding.SubModelT.seq"/> can return, by name</summary>
   let private indexedCollections : (string * (ChildVm array -> seq<ChildVm>)) list =
     [ "array", asArray
       "list", (fun vms -> List.ofArray vms :> seq<ChildVm>)
@@ -859,6 +859,8 @@ module SubModelErrors =
     ("HashSet", (fun (vms: ChildVm array) -> HashSet vms :> seq<ChildVm>)) :: indexedCollections
 
 
+  /// A static child registers its binding on the first read of its property, without any update of the parent.
+  /// The parent hears of it only because it listens to the child.
   [<Fact>]
   let ``when a child registers a validated binding on its first read, the parent must trigger PC on HasErrors once`` () =
     let parent = ParentVm(args (-1))
@@ -874,6 +876,10 @@ module SubModelErrors =
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
 
+  /// <summary>
+  /// During an update the parent ignores the notifications of its children and compares
+  /// <see cref="INotifyDataErrorInfo.HasErrors"/> once at the end, so one change is announced once.
+  /// </summary>
   [<Fact>]
   let ``when the model is updated and the child gets and loses errors, the parent must trigger PC on HasErrors once per change`` () =
     let parent = ParentVm(args 1)
@@ -898,6 +904,7 @@ module SubModelErrors =
     test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
 
 
+  /// An optional child can appear long after the parent registered its binding. The parent must listen to that child too.
   [<Fact>]
   let ``when a child that was created after the registration registers a validated binding, the parent must trigger PC on HasErrors once`` () =
     let parent = OptionalParentVm(args 0)
@@ -916,6 +923,9 @@ module SubModelErrors =
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
 
+  /// <summary>
+  /// Every level announces its own <see cref="INotifyDataErrorInfo.HasErrors"/>, so a change in a grandchild reaches the root.
+  /// </summary>
   [<Fact>]
   let ``when a grandchild registers a validated binding on its first read, the root must trigger PC on HasErrors once`` () =
     let root = GrandparentVm(args (-1))
@@ -930,6 +940,7 @@ module SubModelErrors =
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
 
+  /// An update of the root goes down through every level, and the root still announces the change only once.
   [<Fact>]
   let ``when the model is updated and the grandchild gets errors, the root must trigger PC on HasErrors once`` () =
     let root = GrandparentVm(args 1)
@@ -946,6 +957,10 @@ module SubModelErrors =
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
 
+  /// <summary>
+  /// <see cref="Binding.SubModelT.seq"/> creates one collection of view models, and the parent must listen
+  /// to every one of them, whatever kind of collection the factory returns.
+  /// </summary>
   [<Fact>]
   let ``SubModelT.seq: when a view model of the collection registers a validated binding on its first read, the parent must trigger PC on HasErrors once`` () =
     for name, toCollection in allCollections do
@@ -961,6 +976,10 @@ module SubModelErrors =
       test <@ (name, events.NumPcTriggersFor "HasErrors") = (name, 1) @>
 
 
+  /// <summary>
+  /// Both view models change in one update. The parent announces one change of
+  /// <see cref="INotifyDataErrorInfo.HasErrors"/>, not one for each view model.
+  /// </summary>
   [<Fact>]
   let ``SubModelT.seq: when the model is updated and the view models of the collection get and lose errors, the parent must trigger PC on HasErrors once per change`` () =
     let parent = CollectionParentVm(args 1, twoChildren asArray)
@@ -979,6 +998,7 @@ module SubModelErrors =
     test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
 
 
+  /// Reading a lazy sequence can create view models that nothing else sees, so the parent does not read it and says why in the log.
   [<Fact>]
   let ``SubModelT.seq: a lazy sequence must not be read, and an error must be logged`` () =
     let logger = Elmish.Uno.Tests.DynamicViewModelTests.ErrorLogger()
@@ -998,6 +1018,10 @@ module SubModelErrors =
     test <@ logger.Errors[0].Contains "Children" @>
 
 
+  /// <summary>
+  /// Arrays, F# lists and <see cref="ObservableCollection{T}"/> are read without an enumerator, which would
+  /// allocate on every read. A <see cref="HashSet{T}"/> has no index, so it is not in this test.
+  /// </summary>
   [<Fact>]
   let ``SubModelT.seq: HasErrors with a counted collection must not allocate`` () =
     for name, toCollection in indexedCollections do
@@ -1011,6 +1035,10 @@ module SubModelErrors =
       test <@ (name, parent'.HasErrors, allocated) = (name, true, 0L) @>
 
 
+  /// <summary>
+  /// <see cref="INotifyPropertyChanged.PropertyChanged"/> with an empty name means that every property changed,
+  /// and <see cref="INotifyDataErrorInfo.HasErrors"/> is one of them.
+  /// </summary>
   [<Fact>]
   let ``when a child announces that all its properties changed, the parent must read its HasErrors again`` () =
     let parent = ForcedParentVm(args 1)
@@ -1023,6 +1051,10 @@ module SubModelErrors =
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
 
+  /// <summary>
+  /// A view that hears of a new <see cref="INotifyDataErrorInfo.HasErrors"/> can read a child for the first time at once.
+  /// The parent must listen to its children again by then, or it misses the errors that this read brings.
+  /// </summary>
   [<Fact>]
   let ``when a listener of the announcement of HasErrors makes a child change, the parent must trigger PC on HasErrors again`` () =
     let parent = ParentWithOwnRuleVm(args (-2))
@@ -1038,6 +1070,7 @@ module SubModelErrors =
     test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
 
 
+  /// <summary>The same for a <see cref="DynamicViewModel"/>, which has update code of its own.</summary>
   [<Fact>]
   let ``DynamicViewModel: when a listener of the announcement of HasErrors makes a child change, it must trigger PC on HasErrors again`` () =
     let bindings =
@@ -1055,6 +1088,10 @@ module SubModelErrors =
     test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
 
 
+  /// <summary>
+  /// <see cref="INotifyDataErrorInfo"/> announces errors through <see cref="INotifyDataErrorInfo.ErrorsChanged"/>,
+  /// so a child view model of the application's own need not raise anything for <see cref="INotifyDataErrorInfo.HasErrors"/>.
+  /// </summary>
   [<Fact>]
   let ``when a child raises only ErrorsChanged, the parent must trigger PC on HasErrors once per change`` () =
     let parent = OwnChildParentVm(args 1)
@@ -1078,6 +1115,10 @@ module EntityValidation =
     vm.GetErrors name |> Seq.cast<string> |> Seq.toList
 
 
+  /// <summary>
+  /// A caller asks <see cref="INotifyDataErrorInfo.GetErrors"/> for the errors of the whole object
+  /// with <see langword="null"/> or with an empty name, and both must work.
+  /// </summary>
   [<Fact>]
   let ``when registered in the constructor, GetErrors must return the entity-level errors for null and for an empty name`` () =
     let vm = PairVm((2, 1))
@@ -1094,6 +1135,10 @@ module EntityValidation =
     test <@ errorsOf vm' "" = [] @>
 
 
+  /// <summary>
+  /// <see cref="INotifyDataErrorInfo.ErrorsChanged"/> with an empty name announces errors of the whole object.
+  /// <see cref="INotifyPropertyChanged.PropertyChanged"/> with an empty name would say that all properties changed.
+  /// </summary>
   [<Fact>]
   let ``when the errors change, must trigger EC for the empty name and PC on HasErrors once per change, and never PC for the empty name`` () =
     let vm = PairVm((1, 2))
@@ -1116,6 +1161,10 @@ module EntityValidation =
     test <@ events.NumPcTriggersFor "" = 0 @>
 
 
+  /// <summary>
+  /// A listener reads the first value of <see cref="INotifyDataErrorInfo.HasErrors"/> when it subscribes,
+  /// so errors that the constructor finds are not a change.
+  /// </summary>
   [<Fact>]
   let ``when the errors are there from the start, must trigger PC on HasErrors only when they are gone`` () =
     let vm = PairVm((2, 1))
@@ -1130,6 +1179,10 @@ module EntityValidation =
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
 
+  /// <summary>
+  /// While the base class is being constructed, the fields of a subclass are not set yet,
+  /// so a call of its override of <see cref="ViewModelBase.HasErrors"/> from there fails.
+  /// </summary>
   [<Fact>]
   let ``when the constructor of a base class registers it, an override of HasErrors must not be read there`` () =
     let vm = DerivedRuleVm 1 // the override would throw if the base class read it
@@ -1144,6 +1197,8 @@ module EntityValidation =
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
 
+  /// The errors of the whole model have one name, the empty one. A view model therefore has one such validation,
+  /// and all rules go into one function.
   [<Fact>]
   let ``when it is registered twice, must fail and name the reason`` () =
     let vm = PairVm((1, 2))

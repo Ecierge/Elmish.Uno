@@ -2028,6 +2028,10 @@ module subModelSelectedItem =
 module entityValidation =
 
 
+  /// <summary>
+  /// <see cref="INotifyDataErrorInfo.GetErrors"/> is asked for the errors of the whole object with an empty name,
+  /// so the binding has that name.
+  /// </summary>
   [<Property>]
   let ``has the empty name and the validation of the model`` (x: int) =
     let validate (m: int) = if m < 0 then [ string m ] else []
@@ -2046,6 +2050,7 @@ module addSubModelErrors =
     | _ -> failwith "Incorrect binding"
 
 
+  /// The marker does not change how XAML finds the binding, and without a predicate the children always count.
   [<Property>]
   let ``addSubModelErrors keeps the name and counts the errors of the children for every model`` (bindingName: string) (x: int) =
     let binding = bindingName |> Binding.subModel(string<int>, []) |> Binding.addSubModelErrors
@@ -2054,6 +2059,7 @@ module addSubModelErrors =
     test <@ (getSubModelErrorsData binding).Counts x @>
 
 
+  /// The predicate alone decides for which models the children count.
   [<Property>]
   let ``addSubModelErrorsWhen counts the errors of the children only while the predicate holds`` (x: int) =
     let counts (m: int) = m > 0
@@ -2062,6 +2068,10 @@ module addSubModelErrors =
     test <@ d.Counts x = counts x @>
 
 
+  /// <summary>
+  /// A binding that is written for a part of the model and then lifted with <see cref="Binding.mapModel"/>
+  /// must give that part to its predicate.
+  /// </summary>
   [<Property>]
   let ``mapModel maps the model of the predicate`` (x: int) =
     let counts (m: int64) = m > 0L
@@ -2076,6 +2086,7 @@ module addSubModelErrors =
     test <@ d.Counts x = counts (mapModel x) @>
 
 
+  /// <summary><see cref="Binding.mapMsg"/> changes only the messages, so the predicate stays as it was.</summary>
   [<Property>]
   let ``mapMsg keeps the predicate`` (x: int) =
     let counts (m: int) = m > 0
