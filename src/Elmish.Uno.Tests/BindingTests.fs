@@ -419,10 +419,10 @@ module twoWayValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [ err ] else []
+      let validate x = if x < 0 then ValueSome err else ValueNone
       let d = Binding.twoWayValidate(fail, fail2, validate) |> getValidationData
 
-      test <@ d.Validate x |> unbox = validate x @>
+      test <@ d.Validate x |> unbox = ValueOption.toList (validate x) @>
 
 
 
@@ -447,10 +447,10 @@ module twoWayValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [ err ] else []
+      let validate x = if x < 0 then Some err else None
       let d = Binding.twoWayValidate(fail, fail2, validate) |> getValidationData
 
-      test <@ d.Validate x |> unbox = validate x @>
+      test <@ d.Validate x |> unbox = Option.toList (validate x) @>
 
 
 
@@ -474,7 +474,19 @@ module twoWayValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [] else [ err ]
+      let validate x = if x < 0 then Ok x else Error err
+      let d = Binding.twoWayValidate(fail, fail2, validate) |> getValidationData
+
+      test <@ d.Validate x |> unbox = (if x < 0 then [] else [ err ]) @>
+
+
+
+  module setModel_validateList =
+
+
+    [<Property>]
+    let ``final validate returns value from original validate`` (x: int) (err: string) =
+      let validate x = if x < 0 then [ err ] else []
       let d = Binding.twoWayValidate(fail, fail2, validate) |> getValidationData
 
       test <@ d.Validate x |> unbox = validate x @>
@@ -502,10 +514,10 @@ module twoWayValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [ err ] else []
+      let validate x = if x < 0 then ValueSome err else ValueNone
       let d = Binding.twoWayValidate(fail, (fail: string -> int), validate) |> getValidationData
 
-      test <@ d.Validate x |> unbox = validate x @>
+      test <@ d.Validate x |> unbox = ValueOption.toList (validate x) @>
 
 
 
@@ -530,10 +542,10 @@ module twoWayValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [ err ] else []
+      let validate x = if x < 0 then Some err else None
       let d = Binding.twoWayValidate(fail, (fail: string -> int), validate) |> getValidationData
 
-      test <@ d.Validate x |> unbox = validate x @>
+      test <@ d.Validate x |> unbox = Option.toList (validate x) @>
 
 
 
@@ -558,7 +570,19 @@ module twoWayValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [] else [ err ]
+      let validate x = if x < 0 then Ok x else Error err
+      let d = Binding.twoWayValidate(fail, (fail: string -> int), validate) |> getValidationData
+
+      test <@ d.Validate x |> unbox = (if x < 0 then [] else [ err ]) @>
+
+
+
+  module noSetModel_validateList =
+
+
+    [<Property>]
+    let ``final validate returns value from original validate`` (x: int) (err: string) =
+      let validate x = if x < 0 then [ err ] else []
       let d = Binding.twoWayValidate(fail, (fail: string -> int), validate) |> getValidationData
 
       test <@ d.Validate x |> unbox = validate x @>
@@ -605,10 +629,10 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [ err ] else []
+      let validate x = if x < 0 then ValueSome err else ValueNone
       let d = Binding.twoWayOptValidate((fail: _ -> _ voption), fail2, validate) |> getValidationData
 
-      test <@ d.Validate x |> unbox = validate x @>
+      test <@ d.Validate x |> unbox = ValueOption.toList (validate x) @>
 
 
 
@@ -648,10 +672,10 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [ err ] else []
+      let validate x = if x < 0 then Some err else None
       let d = Binding.twoWayOptValidate((fail: _ -> _ voption), fail2, validate) |> getValidationData
 
-      test <@ d.Validate x |> unbox = validate x @>
+      test <@ d.Validate x |> unbox = Option.toList (validate x) @>
 
 
 
@@ -691,7 +715,19 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [] else [ err ]
+      let validate x = if x < 0 then Ok x else Error err
+      let d = Binding.twoWayOptValidate((fail: _ -> _ voption), fail2, validate) |> getValidationData
+
+      test <@ d.Validate x |> unbox = (if x < 0 then [] else [ err ]) @>
+
+
+
+  module voption_setModel_validateList =
+
+
+    [<Property>]
+    let ``final validate returns value from original validate`` (x: int) (err: string) =
+      let validate x = if x < 0 then [ err ] else []
       let d = Binding.twoWayOptValidate((fail: _ -> _ voption), fail2, validate) |> getValidationData
 
       test <@ d.Validate x |> unbox = validate x @>
@@ -735,10 +771,10 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [ err ] else []
+      let validate x = if x < 0 then ValueSome err else ValueNone
       let d = Binding.twoWayOptValidate((fail: _ -> _ option), fail2, validate) |> getValidationData
 
-      test <@ d.Validate x |> unbox = validate x @>
+      test <@ d.Validate x |> unbox = ValueOption.toList (validate x) @>
 
 
 
@@ -779,10 +815,10 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [ err ] else []
+      let validate x = if x < 0 then Some err else None
       let d = Binding.twoWayOptValidate((fail: _ -> _ option), fail2, validate) |> getValidationData
 
-      test <@ d.Validate x |> unbox = validate x @>
+      test <@ d.Validate x |> unbox = Option.toList (validate x) @>
 
 
 
@@ -823,7 +859,19 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [] else [ err ]
+      let validate x = if x < 0 then Ok x else Error err
+      let d = Binding.twoWayOptValidate((fail: _ -> _ option), fail2, validate) |> getValidationData
+
+      test <@ d.Validate x |> unbox = (if x < 0 then [] else [ err ]) @>
+
+
+
+  module option_setModel_validateList =
+
+
+    [<Property>]
+    let ``final validate returns value from original validate`` (x: int) (err: string) =
+      let validate x = if x < 0 then [ err ] else []
       let d = Binding.twoWayOptValidate((fail: _ -> _ option), fail2, validate) |> getValidationData
 
       test <@ d.Validate x |> unbox = validate x @>
@@ -867,10 +915,10 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [ err ] else []
+      let validate x = if x < 0 then ValueSome err else ValueNone
       let d = Binding.twoWayOptValidate((fail: _ -> _ voption), (fail: _ -> int), validate) |> getValidationData
 
-      test <@ d.Validate x |> unbox = validate x @>
+      test <@ d.Validate x |> unbox = ValueOption.toList (validate x) @>
 
 
 
@@ -911,10 +959,10 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [ err ] else []
+      let validate x = if x < 0 then Some err else None
       let d = Binding.twoWayOptValidate((fail: _ -> _ voption), (fail: _ -> int), validate) |> getValidationData
 
-      test <@ d.Validate x |> unbox = validate x @>
+      test <@ d.Validate x |> unbox = Option.toList (validate x) @>
 
 
 
@@ -955,7 +1003,19 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [] else [ err ]
+      let validate x = if x < 0 then Ok x else Error err
+      let d = Binding.twoWayOptValidate((fail: _ -> _ voption), (fail: _ -> int), validate) |> getValidationData
+
+      test <@ d.Validate x |> unbox = (if x < 0 then [] else [ err ]) @>
+
+
+
+  module voption_noSetModel_validateList =
+
+
+    [<Property>]
+    let ``final validate returns value from original validate`` (x: int) (err: string) =
+      let validate x = if x < 0 then [ err ] else []
       let d = Binding.twoWayOptValidate((fail: _ -> _ voption), (fail: _ -> int), validate) |> getValidationData
 
       test <@ d.Validate x |> unbox = validate x @>
@@ -999,10 +1059,10 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [ err ] else []
+      let validate x = if x < 0 then ValueSome err else ValueNone
       let d = Binding.twoWayOptValidate((fail: _ -> _ option), (fail: _ -> int), validate) |> getValidationData
 
-      test <@ d.Validate x |> unbox = validate x @>
+      test <@ d.Validate x |> unbox = ValueOption.toList (validate x) @>
 
 
 
@@ -1043,10 +1103,10 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [ err ] else []
+      let validate x = if x < 0 then Some err else None
       let d = Binding.twoWayOptValidate((fail: _ -> _ option), (fail: _ -> int), validate) |> getValidationData
 
-      test <@ d.Validate x |> unbox = validate x @>
+      test <@ d.Validate x |> unbox = Option.toList (validate x) @>
 
 
 
@@ -1087,7 +1147,19 @@ module twoWayOptValidate =
 
     [<Property>]
     let ``final validate returns value from original validate`` (x: int) (err: string) =
-      let validate x = if x < 0 then [] else [ err ]
+      let validate x = if x < 0 then Ok x else Error err
+      let d = Binding.twoWayOptValidate((fail: _ -> _ option), (fail: _ -> int), validate) |> getValidationData
+
+      test <@ d.Validate x |> unbox = (if x < 0 then [] else [ err ]) @>
+
+
+
+  module option_noSetModel_validateList =
+
+
+    [<Property>]
+    let ``final validate returns value from original validate`` (x: int) (err: string) =
+      let validate x = if x < 0 then [ err ] else []
       let d = Binding.twoWayOptValidate((fail: _ -> _ option), (fail: _ -> int), validate) |> getValidationData
 
       test <@ d.Validate x |> unbox = validate x @>
