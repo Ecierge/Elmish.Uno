@@ -12,6 +12,7 @@ open FSharp.Interop.Dynamic
 open Xunit
 open Hedgehog
 open Hedgehog.FSharp
+open Hedgehog.Xunit
 open Swensen.Unquote
 
 open Elmish.Uno
@@ -113,6 +114,14 @@ module Helpers =
 
   let identifierNameGen = Gen.alphaNum |> Gen.string (Range.exponential 1 50)
 
+  type IdentifierNameAttribute() =
+    inherit GenAttribute<string>()
+    override _.Generator = identifierNameGen
+
+  type NullableObjAttribute() =
+    inherit GenAttribute<obj | null>()
+    override _.Generator = Gen.auto<obj> |> Gen.withNull
+
   let internal oneWay x = x |> Binding.oneWay
   let internal oneWayLazy x = x |> Func3.curry Binding.oneWayLazy
   let internal oneWaySeqLazy x = x |> Func5.curry Binding.oneWaySeqLazy
@@ -174,48 +183,37 @@ module Helpers =
 module OneWay =
 
 
-  [<Fact>]
-  let ``when retrieved, should always return the value returned by get`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when retrieved, should always return the value returned by get`` ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let get = string<int>
 
-      let get = string<int>
+    let binding = oneWay get name
+    let vm = TestVm(m1, binding)
 
-      let binding = oneWay get name
-      let vm = TestVm(m1, binding)
+    let dynamicProperty = (vm :> ICustomPropertyProvider).GetCustomProperty(name)
 
-      let dynamicProperty = (vm :> ICustomPropertyProvider).GetCustomProperty(name)
+    test <@ vm.Get name = get m1 @>
+    test <@ dynamicProperty.GetValue(vm) = get m1 @>
 
-      test <@ vm.Get name = get m1 @>
-      test <@ dynamicProperty.GetValue(vm) = get m1 @>
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
-
-      test <@ vm.Get name = get m2 @>
-      test <@ dynamicProperty.GetValue(vm) = get m2 @>
-  }
+    test <@ vm.Get name = get m2 @>
+    test <@ dynamicProperty.GetValue(vm) = get m2 @>
 
 
-  [<Fact>]
-  let ``when model is updated, should trigger PC once iff the return value of get changes`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when model is updated, should trigger PC once iff the return value of get changes``
+      ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let get = string<int>
 
-      let get = string<int>
+    let binding = oneWay get name
+    let vm = TestVm(m1, binding)
 
-      let binding = oneWay get name
-      let vm = TestVm(m1, binding)
+    vm.UpdateModel m2
+    test <@ vm.NumPcTriggersFor name = if get m1 = get m2 then 0 else 1 @>
 
-      vm.UpdateModel m2
-      test <@ vm.NumPcTriggersFor name = if get m1 = get m2 then 0 else 1 @>
-  }
-
-  [<Fact>]
-  let ``on model increment, sticky-to-even binding returns even number`` () =
+  [<Property>]
+  let ``on model increment, sticky-to-even binding returns even number`` ([<IdentifierName>] name: string) (m: int) =
     let isEven x = x % 2 = 0
 
     let returnEven a =
@@ -223,22 +221,16 @@ module OneWay =
       | b when isEven b -> b
       | _ -> a
 
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m = Gen.auto<int>
+    let binding = oneWay id name |> Binding.addSticky isEven
+    let vm = TestVm(m, binding)
 
-      let binding = oneWay id name |> Binding.addSticky isEven
-      let vm = TestVm(m, binding)
+    vm.UpdateModel (m + 1)
+    test <@ vm.Get name = returnEven m (m + 1) @>
 
-      vm.UpdateModel (m + 1)
-      test <@ vm.Get name = returnEven m (m + 1) @>
-    }
-
-  [<Fact>]
-  let ``when model updated, event is not called before view model property is updated`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
+  [<Property>]
+  let ``when model updated, event is not called before view model property is updated``
+      ([<IdentifierName>] name: string) (m1: int) =
+    property {
       let! m2 = Gen.auto<int> |> Gen.notEqualTo m1
 
       let get = string<int>
@@ -256,157 +248,119 @@ module OneWay =
       vm.UpdateModel m2
 
       test <@ eventFired @>
-  }
+    }
 
 
 
 module OneWayLazy =
 
 
-  [<Fact>]
-  let ``when retrieved initially, should return the value returned by map`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m = Gen.auto<int>
+  [<Property>]
+  let ``when retrieved initially, should return the value returned by map`` ([<IdentifierName>] name: string) (m: int) =
+    let get = string<int>
+    let equals = (=)
+    let map = String.length
 
-      let get = string<int>
-      let equals = (=)
-      let map = String.length
+    let binding = oneWayLazy get equals map name
+    let vm = TestVm(m, binding)
 
-      let binding = oneWayLazy get equals map name
-      let vm = TestVm(m, binding)
-
-      test <@ vm.Get name = (m |> get |> map) @>
-  }
+    test <@ vm.Get name = (m |> get |> map) @>
 
 
-  [<Fact>]
-  let ``when retrieved after update and equals returns false, should return the value returned by map`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when retrieved after update and equals returns false, should return the value returned by map``
+      ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let get = string<int>
+    let equals _ _ = false
+    let map = String.length
 
-      let get = string<int>
-      let equals _ _ = false
-      let map = String.length
+    let binding = oneWayLazy get equals map name
+    let vm = TestVm(m1, binding)
+    vm.UpdateModel m2
 
-      let binding = oneWayLazy get equals map name
-      let vm = TestVm(m1, binding)
-      vm.UpdateModel m2
-
-      test <@ vm.Get name = (m2 |> get |> map) @>
-  }
+    test <@ vm.Get name = (m2 |> get |> map) @>
 
 
-  [<Fact>]
-  let ``when retrieved after update and equals returns true, should return the previous value returned by map`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when retrieved after update and equals returns true, should return the previous value returned by map``
+      ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let get = string<int>
+    let equals _ _ = true
+    let map = String.length
 
-      let get = string<int>
-      let equals _ _ = true
-      let map = String.length
+    let binding = oneWayLazy get equals map name
+    let vm = TestVm(m1, binding)
+    vm.Get name |> ignore  // populate cache
+    vm.UpdateModel m2
 
-      let binding = oneWayLazy get equals map name
-      let vm = TestVm(m1, binding)
-      vm.Get name |> ignore  // populate cache
-      vm.UpdateModel m2
-
-      test <@ vm.Get name = (m1 |> get |> map) @>
-  }
+    test <@ vm.Get name = (m1 |> get |> map) @>
 
 
-  [<Fact>]
-  let ``when retrieved, updated, and retrieved again, should call map once after the update iff equals returns false`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
-      let! eq = Gen.bool
+  [<Property>]
+  let ``when retrieved, updated, and retrieved again, should call map once after the update iff equals returns false``
+      ([<IdentifierName>] name: string) (m1: int) (m2: int) (eq: bool) =
+    let get = string
+    let equals _ _ = eq
+    let map = InvokeTester String.length
 
-      let get = string
-      let equals _ _ = eq
-      let map = InvokeTester String.length
+    let binding = oneWayLazy get equals map.Fn name
+    let vm = TestVm(m1, binding)
 
-      let binding = oneWayLazy get equals map.Fn name
-      let vm = TestVm(m1, binding)
+    vm.Get name |> ignore
+    vm.UpdateModel m2
+    map.Reset ()
+    vm.Get name |> ignore
 
-      vm.Get name |> ignore
-      vm.UpdateModel m2
-      map.Reset ()
-      vm.Get name |> ignore
-
-      test <@ map.Count = if eq then 0 else 1 @>
-  }
+    test <@ map.Count = if eq then 0 else 1 @>
 
 
-  [<Fact>]
-  let ``map should never be called during model update`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``map should never be called during model update`` ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let get = string
+    let equals = (=)
+    let map = InvokeTester String.length
 
-      let get = string
-      let equals = (=)
-      let map = InvokeTester String.length
+    let binding = oneWayLazy get equals map.Fn name
+    let vm = TestVm(m1, binding)
 
-      let binding = oneWayLazy get equals map.Fn name
-      let vm = TestVm(m1, binding)
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
-
-      test <@ map.Count = 0 @>
-  }
+    test <@ map.Count = 0 @>
 
 
-  [<Fact>]
-  let ``when retrieved several times between updates, map is called at most once`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when retrieved several times between updates, map is called at most once``
+      ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let get = string
+    let equals = (=)
+    let map = InvokeTester String.length
 
-      let get = string
-      let equals = (=)
-      let map = InvokeTester String.length
+    let binding = oneWayLazy get equals map.Fn name
+    let vm = TestVm(m1, binding)
 
-      let binding = oneWayLazy get equals map.Fn name
-      let vm = TestVm(m1, binding)
+    vm.Get name |> ignore
+    vm.Get name |> ignore
+    test <@ map.Count <= 1 @>
 
-      vm.Get name |> ignore
-      vm.Get name |> ignore
-      test <@ map.Count <= 1 @>
-
-      map.Reset ()
-      vm.UpdateModel m2
-      vm.Get name |> ignore
-      vm.Get name |> ignore
-      test <@ map.Count <= 1 @>
-    }
+    map.Reset ()
+    vm.UpdateModel m2
+    vm.Get name |> ignore
+    vm.Get name |> ignore
+    test <@ map.Count <= 1 @>
 
 
-  [<Fact>]
-  let ``when model is updated, should trigger PC once iff equals is false`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
-      let! eq = Gen.bool
+  [<Property>]
+  let ``when model is updated, should trigger PC once iff equals is false``
+      ([<IdentifierName>] name: string) (m1: int) (m2: int) (eq: bool) =
+    let get = string
+    let equals _ _ = eq
+    let map = String.length
 
-      let get = string
-      let equals _ _ = eq
-      let map = String.length
+    let binding = oneWayLazy get equals map name
+    let vm = TestVm(m1, binding)
+    vm.UpdateModel m2
 
-      let binding = oneWayLazy get equals map name
-      let vm = TestVm(m1, binding)
-      vm.UpdateModel m2
-
-      test <@ vm.NumPcTriggersFor name = if not eq then 1 else 0 @>
-  }
+    test <@ vm.NumPcTriggersFor name = if not eq then 1 else 0 @>
 
 
 
@@ -418,278 +372,217 @@ module OneWaySeqLazy =
     test <@ expected = actual @>
 
 
-  [<Fact>]
-  let ``when retrieved initially, should return an ObservableCollection with the values returned by map`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m = Gen.auto<Guid list>
+  [<Property>]
+  let ``when retrieved initially, should return an ObservableCollection with the values returned by map``
+      ([<IdentifierName>] name: string) (m: Guid list) =
+    let get = id
+    let equals = (=)
+    let map = id
+    let itemEquals = (=)
+    let getId = id
 
-      let get = id
-      let equals = (=)
-      let map = id
-      let itemEquals = (=)
-      let getId = id
+    let binding = oneWaySeqLazy get equals map itemEquals getId name
+    let vm = TestVm(m, binding)
 
-      let binding = oneWaySeqLazy get equals map itemEquals getId name
-      let vm = TestVm(m, binding)
-
-      testObservableCollectionContainsExpectedItems vm name (m |> get |> map)
-    }
-
-
-  [<Fact>]
-  let ``given equals returns false, when retrieved after update, should return an ObservableCollection with the new values returned by map`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<Guid list>
-      let! m2 = Gen.auto<Guid list>
+    testObservableCollectionContainsExpectedItems vm name (m |> get |> map)
 
-      let get = id
-      let equals _ _ = false
-      let map = id
-      let itemEquals = (=)
-      let getId = id
 
-      let binding = oneWaySeqLazy get equals map itemEquals getId name
-      let vm = TestVm(m1, binding)
+  [<Property>]
+  let ``given equals returns false, when retrieved after update, should return an ObservableCollection with the new values returned by map``
+      ([<IdentifierName>] name: string) (m1: Guid list) (m2: Guid list) =
+    let get = id
+    let equals _ _ = false
+    let map = id
+    let itemEquals = (=)
+    let getId = id
 
-      vm.UpdateModel m2
+    let binding = oneWaySeqLazy get equals map itemEquals getId name
+    let vm = TestVm(m1, binding)
 
-      testObservableCollectionContainsExpectedItems vm name (m2 |> get |> map)
-    }
+    vm.UpdateModel m2
 
+    testObservableCollectionContainsExpectedItems vm name (m2 |> get |> map)
 
-  [<Fact>]
-  let ``given equals returns true, when retrieved after update, should return an ObservableCollection with the previous values returned by map`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<Guid list>
-      let! m2 = Gen.auto<Guid list>
 
-      let get = id
-      let equals _ _ = true
-      let map = id
-      let itemEquals = (=)
-      let getId = id
+  [<Property>]
+  let ``given equals returns true, when retrieved after update, should return an ObservableCollection with the previous values returned by map``
+      ([<IdentifierName>] name: string) (m1: Guid list) (m2: Guid list) =
+    let get = id
+    let equals _ _ = true
+    let map = id
+    let itemEquals = (=)
+    let getId = id
 
-      let binding = oneWaySeqLazy get equals map itemEquals getId name
-      let vm = TestVm(m1, binding)
+    let binding = oneWaySeqLazy get equals map itemEquals getId name
+    let vm = TestVm(m1, binding)
 
-      vm.UpdateModel m2
+    vm.UpdateModel m2
 
-      testObservableCollectionContainsExpectedItems vm name (m1 |> get |> map)
-    }
-
-
-  [<Fact>]
-  let ``during VM instantiation, get should be called at most once`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<Guid list>
-      let! eq = Gen.bool
+    testObservableCollectionContainsExpectedItems vm name (m1 |> get |> map)
 
-      let get = InvokeTester id
-      let equals _ _ = eq
-      let map = id
-      let itemEquals = (=)
-      let getId = id
 
-      let binding = oneWaySeqLazy get.Fn equals map itemEquals getId name
-      TestVm(m1, binding) |> ignore
+  [<Property>]
+  let ``during VM instantiation, get should be called at most once``
+      ([<IdentifierName>] name: string) (m1: Guid list) (eq: bool) =
+    let get = InvokeTester id
+    let equals _ _ = eq
+    let map = id
+    let itemEquals = (=)
+    let getId = id
 
-      test <@ get.Count <= 1 @>
-    }
+    let binding = oneWaySeqLazy get.Fn equals map itemEquals getId name
+    TestVm(m1, binding) |> ignore
 
+    test <@ get.Count <= 1 @>
 
-  [<Fact>]
-  let ``during VM instantiation, map should have be called at most once`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<Guid list>
-      let! eq = Gen.bool
 
-      let get = id
-      let equals _ _ = eq
-      let map = InvokeTester id
-      let itemEquals = (=)
-      let getId = id
+  [<Property>]
+  let ``during VM instantiation, map should have be called at most once``
+      ([<IdentifierName>] name: string) (m1: Guid list) (eq: bool) =
+    let get = id
+    let equals _ _ = eq
+    let map = InvokeTester id
+    let itemEquals = (=)
+    let getId = id
 
-      let binding = oneWaySeqLazy get equals map.Fn itemEquals getId name
-      TestVm(m1, binding) |> ignore
+    let binding = oneWaySeqLazy get equals map.Fn itemEquals getId name
+    TestVm(m1, binding) |> ignore
 
-      test <@ map.Count <= 1 @>
-    }
+    test <@ map.Count <= 1 @>
 
 
-  [<Fact>]
-  let ``given equals returns true, during model update, map should be called at most once`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<Guid list>
-      let! m2 = Gen.auto<Guid list>
+  [<Property>]
+  let ``given equals returns true, during model update, map should be called at most once``
+      ([<IdentifierName>] name: string) (m1: Guid list) (m2: Guid list) =
+    let get = id
+    let equals _ _ = true
+    let map = InvokeTester id
+    let itemEquals = (=)
+    let getId = id
 
-      let get = id
-      let equals _ _ = true
-      let map = InvokeTester id
-      let itemEquals = (=)
-      let getId = id
+    let binding = oneWaySeqLazy get equals map.Fn itemEquals getId name
+    let vm = TestVm(m1, binding)
 
-      let binding = oneWaySeqLazy get equals map.Fn itemEquals getId name
-      let vm = TestVm(m1, binding)
+    map.Reset ()
+    vm.UpdateModel m2
 
-      map.Reset ()
-      vm.UpdateModel m2
+    test <@ map.Count = 0 @>
 
-      test <@ map.Count = 0 @>
-    }
 
+  [<Property>]
+  let ``when equals returns false, during model update, map should be called at most once``
+      ([<IdentifierName>] name: string) (m1: Guid list) (m2: Guid list) =
+    let get = id
+    let equals _ _ = false
+    let map = InvokeTester id
+    let itemEquals = (=)
+    let getId = id
 
-  [<Fact>]
-  let ``when equals returns false, during model update, map should be called at most once`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<Guid list>
-      let! m2 = Gen.auto<Guid list>
+    let binding = oneWaySeqLazy get equals map.Fn itemEquals getId name
+    let vm = TestVm(m1, binding)
 
-      let get = id
-      let equals _ _ = false
-      let map = InvokeTester id
-      let itemEquals = (=)
-      let getId = id
+    map.Reset ()
+    vm.UpdateModel m2
 
-      let binding = oneWaySeqLazy get equals map.Fn itemEquals getId name
-      let vm = TestVm(m1, binding)
+    test <@ map.Count <= 1 @>
 
-      map.Reset ()
-      vm.UpdateModel m2
 
-      test <@ map.Count <= 1 @>
-    }
+  [<Property>]
+  let ``during model update, get should be called at most twice``
+      ([<IdentifierName>] name: string) (m1: Guid list) (m2: Guid list) (eq: bool) = // once on current model and once on new model
+    let get = InvokeTester id
+    let equals _ _ = eq
+    let map = id
+    let itemEquals = (=)
+    let getId = id
 
+    let binding = oneWaySeqLazy get.Fn equals map itemEquals getId name
+    let vm = TestVm(m1, binding)
 
-  [<Fact>]
-  let ``during model update, get should be called at most twice`` () = // once on current model and once on new model
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<Guid list>
-      let! m2 = Gen.auto<Guid list>
-      let! eq = Gen.bool
+    get.Reset ()
+    vm.UpdateModel m2
 
-      let get = InvokeTester id
-      let equals _ _ = eq
-      let map = id
-      let itemEquals = (=)
-      let getId = id
+    test <@ get.Count <= 2 @>
 
-      let binding = oneWaySeqLazy get.Fn equals map itemEquals getId name
-      let vm = TestVm(m1, binding)
 
-      get.Reset ()
-      vm.UpdateModel m2
+  [<Property>]
+  let ``when retrieved several times after VM initialization, map is called at most once``
+      ([<IdentifierName>] name: string) (m1: Guid list) =
+    let get = id
+    let equals = (=)
+    let map = InvokeTester id
+    let itemEquals = (=)
+    let getId = id
 
-      test <@ get.Count <= 2 @>
-    }
+    let binding = oneWaySeqLazy get equals map.Fn itemEquals getId name
+    let vm = TestVm(m1, binding)
 
+    vm.Get name |> ignore
+    vm.Get name |> ignore
 
-  [<Fact>]
-  let ``when retrieved several times after VM initialization, map is called at most once`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<Guid list>
+    test <@ map.Count <= 1 @>
 
-      let get = id
-      let equals = (=)
-      let map = InvokeTester id
-      let itemEquals = (=)
-      let getId = id
 
-      let binding = oneWaySeqLazy get equals map.Fn itemEquals getId name
-      let vm = TestVm(m1, binding)
+  [<Property>]
+  let ``when retrieved several times after update, map is called at most once``
+      ([<IdentifierName>] name: string) (m1: Guid list) (m2: Guid list) =
+    let get = id
+    let equals = (=)
+    let map = InvokeTester id
+    let itemEquals = (=)
+    let getId = id
 
-      vm.Get name |> ignore
-      vm.Get name |> ignore
+    let binding = oneWaySeqLazy get equals map.Fn itemEquals getId name
+    let vm = TestVm(m1, binding)
 
-      test <@ map.Count <= 1 @>
-    }
+    map.Reset ()
+    vm.UpdateModel m2
 
+    vm.Get name |> ignore
+    vm.Get name |> ignore
 
-  [<Fact>]
-  let ``when retrieved several times after update, map is called at most once`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<Guid list>
-      let! m2 = Gen.auto<Guid list>
+    test <@ map.Count <= 1 @>
 
-      let get = id
-      let equals = (=)
-      let map = InvokeTester id
-      let itemEquals = (=)
-      let getId = id
 
-      let binding = oneWaySeqLazy get equals map.Fn itemEquals getId name
-      let vm = TestVm(m1, binding)
+  [<Property>]
+  let ``for any behavior of equals or itemEquals, when model is updated, should never trigger PC``
+      ([<IdentifierName>] name: string) (m1: Guid list) (m2: Guid list) (eq: bool) (itemEq: bool) =  // because this binding should only trigger CC
+    let get = id
+    let equals _ _ = eq
+    let map = InvokeTester id
+    let itemEquals _ _ = itemEq
+    let getId = id
 
-      map.Reset ()
-      vm.UpdateModel m2
+    let binding = oneWaySeqLazy get equals map.Fn itemEquals getId name
+    let vm = TestVm(m1, binding)
 
-      vm.Get name |> ignore
-      vm.Get name |> ignore
+    vm.UpdateModel m2
 
-      test <@ map.Count <= 1 @>
-    }
+    test <@ vm.NumPcTriggersFor name = 0 @>
 
 
-  [<Fact>]
-  let ``for any behavior of equals or itemEquals, when model is updated, should never trigger PC`` () =  // because this binding should only trigger CC
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<Guid list>
-      let! m2 = Gen.auto<Guid list>
-      let! eq = Gen.bool
-      let! itemEq = Gen.bool
+  [<Property>]
+  let ``given equals returns true, when model is updated, should never trigger CC``
+      ([<IdentifierName>] name: string) (m1: Guid list) (m2: Guid list) =
+    let get = id
+    let equals _ _ = true
+    let map = id
+    let itemEquals = (=)
+    let getId = id
 
-      let get = id
-      let equals _ _ = eq
-      let map = InvokeTester id
-      let itemEquals _ _ = itemEq
-      let getId = id
+    let binding = oneWaySeqLazy get equals map itemEquals getId name
+    let vm = TestVm(m1, binding)
 
-      let binding = oneWaySeqLazy get equals map.Fn itemEquals getId name
-      let vm = TestVm(m1, binding)
+    vm.TrackCcTriggersFor name
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
+    test <@ vm.NumCcTriggersFor name = 0 @>
 
-      test <@ vm.NumPcTriggersFor name = 0 @>
-    }
 
-
-  [<Fact>]
-  let ``given equals returns true, when model is updated, should never trigger CC`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<Guid list>
-      let! m2 = Gen.auto<Guid list>
-
-      let get = id
-      let equals _ _ = true
-      let map = id
-      let itemEquals = (=)
-      let getId = id
-
-      let binding = oneWaySeqLazy get equals map itemEquals getId name
-      let vm = TestVm(m1, binding)
-
-      vm.TrackCcTriggersFor name
-      vm.UpdateModel m2
-
-      test <@ vm.NumCcTriggersFor name = 0 @>
-    }
-
-
-  [<Fact>]
-  let ``given equals returns false and itemEquals returns false, when model is updated, should contain expected items in collection`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
+  [<Property>]
+  let ``given equals returns false and itemEquals returns false, when model is updated, should contain expected items in collection``
+      ([<IdentifierName>] name: string) =
+    property {
       let! m1 = Gen.guid |> Gen.list (Range.constant 1 50)
       let! m2 = Gen.guid |> Gen.list (Range.constant 1 50)
 
@@ -712,241 +605,188 @@ module OneWaySeqLazy =
 module TwoWay =
 
 
-  [<Fact>]
-  let ``when retrieved, should always return the value returned by get`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when retrieved, should always return the value returned by get`` ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let get = string<int>
+    let set _ _ = ""
 
-      let get = string<int>
-      let set _ _ = ""
+    let binding = twoWay get set name
+    let vm = TestVm(m1, binding)
 
-      let binding = twoWay get set name
-      let vm = TestVm(m1, binding)
+    let dynamicProperty = (vm :> ICustomPropertyProvider).GetCustomProperty(name)
 
-      let dynamicProperty = (vm :> ICustomPropertyProvider).GetCustomProperty(name)
+    test <@ vm.Get name = get m1 @>
+    test <@ dynamicProperty.GetValue(vm) = get m1 @>
 
-      test <@ vm.Get name = get m1 @>
-      test <@ dynamicProperty.GetValue(vm) = get m1 @>
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
-
-      test <@ vm.Get name = get m2 @>
-      test <@ dynamicProperty.GetValue(vm) = get m2 @>
-  }
+    test <@ vm.Get name = get m2 @>
+    test <@ dynamicProperty.GetValue(vm) = get m2 @>
 
 
-  [<Fact>]
-  let ``when model is updated, should trigger PC once iff the return value of get changes`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when model is updated, should trigger PC once iff the return value of get changes``
+      ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let get = string<int>
+    let set _ _ = ""
 
-      let get = string<int>
-      let set _ _ = ""
+    let binding = twoWay get set name
+    let vm = TestVm(m1, binding)
 
-      let binding = twoWay get set name
-      let vm = TestVm(m1, binding)
-
-      vm.UpdateModel m2
-      test <@ vm.NumPcTriggersFor name = if get m1 = get m2 then 0 else 1 @>
-  }
+    vm.UpdateModel m2
+    test <@ vm.NumPcTriggersFor name = if get m1 = get m2 then 0 else 1 @>
 
 
-  [<Fact>]
-  let ``when set, should call dispatch once with the value returned by set`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m = Gen.auto<int>
-      let! p = Gen.auto<string>
+  [<Property>]
+  let ``when set, should call dispatch once with the value returned by set``
+      ([<IdentifierName>] name: string) (m: int) (p: string) =
+    let get = string
+    let set (p: string) (m: int) = string m + p
 
-      let get = string
-      let set (p: string) (m: int) = string m + p
+    let binding = twoWay get set name
+    let vm = TestVm(m, binding)
 
-      let binding = twoWay get set name
-      let vm = TestVm(m, binding)
+    vm.Set name p
 
-      vm.Set name p
+    test <@ vm.Dispatches = [set p m] @>
 
-      test <@ vm.Dispatches = [set p m] @>
-
-      let dynamicProperty = (vm :> ICustomPropertyProvider).GetCustomProperty(name)
-      dynamicProperty.SetValue(vm, p)
-      test <@ vm.Dispatches = [set p m; set p m] @>
-    }
+    let dynamicProperty = (vm :> ICustomPropertyProvider).GetCustomProperty(name)
+    dynamicProperty.SetValue(vm, p)
+    test <@ vm.Dispatches = [set p m; set p m] @>
 
 
 
 module TwoWayValidate =
 
 
-  [<Fact>]
-  let ``when retrieved, should always return the value returned by get`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when retrieved, should always return the value returned by get`` ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let get = string<int>
+    let set _ _ = ""
+    let validate _ = ValueNone
 
-      let get = string<int>
-      let set _ _ = ""
-      let validate _ = ValueNone
+    let binding = twoWayValidate name get set validate
+    let vm = TestVm(m1, binding)
 
-      let binding = twoWayValidate name get set validate
-      let vm = TestVm(m1, binding)
+    let dynamicProperty = (vm :> ICustomPropertyProvider).GetCustomProperty(name)
 
-      let dynamicProperty = (vm :> ICustomPropertyProvider).GetCustomProperty(name)
+    test <@ vm.Get name = get m1 @>
+    test <@ dynamicProperty.GetValue(vm) = get m1 @>
 
-      test <@ vm.Get name = get m1 @>
-      test <@ dynamicProperty.GetValue(vm) = get m1 @>
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
-
-      test <@ vm.Get name = get m2 @>
-      test <@ dynamicProperty.GetValue(vm) = get m2 @>
-  }
+    test <@ vm.Get name = get m2 @>
+    test <@ dynamicProperty.GetValue(vm) = get m2 @>
 
 
-  [<Fact>]
-  let ``when model is updated, should trigger PC once iff the return value of get changes`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when model is updated, should trigger PC once iff the return value of get changes``
+      ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let get = string<int>
+    let set _ _ = ""
+    let validate _ = ValueNone
 
-      let get = string<int>
-      let set _ _ = ""
-      let validate _ = ValueNone
+    let binding = twoWayValidate name get set validate
+    let vm = TestVm(m1, binding)
 
-      let binding = twoWayValidate name get set validate
-      let vm = TestVm(m1, binding)
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
-
-      test <@ vm.NumPcTriggersFor name = if get m1 = get m2 then 0 else 1 @>
-  }
+    test <@ vm.NumPcTriggersFor name = if get m1 = get m2 then 0 else 1 @>
 
 
-  [<Fact>]
-  let ``when set, should call dispatch once with the value returned by set`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m = Gen.auto<int>
-      let! p = Gen.auto<string>
+  [<Property>]
+  let ``when set, should call dispatch once with the value returned by set``
+      ([<IdentifierName>] name: string) (m: int) (p: string) =
+    let get = string
+    let set (p: string) (m: int) = string m + p
+    let validate _ = ValueNone
 
-      let get = string
-      let set (p: string) (m: int) = string m + p
-      let validate _ = ValueNone
+    let binding = twoWayValidate name get set validate
+    let vm = TestVm(m, binding)
 
-      let binding = twoWayValidate name get set validate
-      let vm = TestVm(m, binding)
+    vm.Set name p
 
-      vm.Set name p
+    test <@ vm.Dispatches = [set p m] @>
 
-      test <@ vm.Dispatches = [set p m] @>
-
-      let dynamicProperty = (vm :> ICustomPropertyProvider).GetCustomProperty(name)
-      dynamicProperty.SetValue(vm, p)
-      test <@ vm.Dispatches = [set p m; set p m] @>
-    }
+    let dynamicProperty = (vm :> ICustomPropertyProvider).GetCustomProperty(name)
+    dynamicProperty.SetValue(vm, p)
+    test <@ vm.Dispatches = [set p m; set p m] @>
 
 
-  [<Fact>]
-  let ``when model is updated, should trigger ErrorsChanged iff the value returned by validate changes`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when model is updated, should trigger ErrorsChanged iff the value returned by validate changes``
+      ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let get _ = ""
+    let set _ _ = ""
+    let validate m = if m < 0 then ValueSome (string m) else ValueNone
 
-      let get _ = ""
-      let set _ _ = ""
-      let validate m = if m < 0 then ValueSome (string m) else ValueNone
+    let binding = twoWayValidate name get set validate
+    let vm = TestVm(m1, binding)
 
-      let binding = twoWayValidate name get set validate
-      let vm = TestVm(m1, binding)
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
-
-      test <@ vm.NumEcTriggersFor name = if validate m1 = validate m2 then 0 else 1 @>
-    }
+    test <@ vm.NumEcTriggersFor name = if validate m1 = validate m2 then 0 else 1 @>
 
 
-  [<Fact>]
-  let ``when model is updated, should trigger NotifyPropertyChanged on HasErrors iff the value returned by validate changes`` () =
-    Property.check <| property {
-      let! name = Gen.auto<string>
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when model is updated, should trigger NotifyPropertyChanged on HasErrors iff the value returned by validate changes``
+      (name: string) (m1: int) (m2: int) =
+    let get _ = ""
+    let set _ _ = ""
+    let validate m = if m < 0 then ValueSome (string m) else ValueNone
 
-      let get _ = ""
-      let set _ _ = ""
-      let validate m = if m < 0 then ValueSome (string m) else ValueNone
+    let binding = twoWayValidate name get set validate
+    let vm = TestVm(m1, binding)
 
-      let binding = twoWayValidate name get set validate
-      let vm = TestVm(m1, binding)
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
-
-      test <@ vm.NumPcTriggersFor "HasErrors" = if (validate m1 |> ValueOption.isNone) = (validate m2 |> ValueOption.isNone) then 0 else 1 @>
-    }
+    test <@ vm.NumPcTriggersFor "HasErrors" = if (validate m1 |> ValueOption.isNone) = (validate m2 |> ValueOption.isNone) then 0 else 1 @>
 
 
-  [<Fact>]
-  let ``when validate returns ValueNone, HasErrors should return false and GetErrors should return an empty collection`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when validate returns ValueNone, HasErrors should return false and GetErrors should return an empty collection``
+      ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let get _ = ""
+    let set _ _ = ""
+    let validate _ = ValueNone
 
-      let get _ = ""
-      let set _ _ = ""
-      let validate _ = ValueNone
+    let binding = twoWayValidate name get set validate
+    let vm = TestVm(m1, binding)
+    let vm' = vm :> INotifyDataErrorInfo
 
-      let binding = twoWayValidate name get set validate
-      let vm = TestVm(m1, binding)
-      let vm' = vm :> INotifyDataErrorInfo
+    test <@ vm'.HasErrors = false @>
+    test <@ vm'.GetErrors name |> Seq.cast |> Seq.isEmpty @>
 
-      test <@ vm'.HasErrors = false @>
-      test <@ vm'.GetErrors name |> Seq.cast |> Seq.isEmpty @>
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
-
-      test <@ vm'.HasErrors = false @>
-      test <@ vm'.GetErrors name |> Seq.cast |> Seq.isEmpty @>
-    }
+    test <@ vm'.HasErrors = false @>
+    test <@ vm'.GetErrors name |> Seq.cast |> Seq.isEmpty @>
 
 
-  [<Fact>]
-  let ``when validate returns ValueSome, HasErrors should return true and GetErrors should return a collection with a single element equal to the inner value returned by validate`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when validate returns ValueSome, HasErrors should return true and GetErrors should return a collection with a single element equal to the inner value returned by validate``
+      ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let get _ = ""
+    let set _ _ = ""
+    let validate m = ValueSome (string<int> m)
 
-      let get _ = ""
-      let set _ _ = ""
-      let validate m = ValueSome (string<int> m)
+    let binding = twoWayValidate name get set validate
+    let vm = TestVm(m1, binding)
+    let vm' = vm :> INotifyDataErrorInfo
 
-      let binding = twoWayValidate name get set validate
-      let vm = TestVm(m1, binding)
-      let vm' = vm :> INotifyDataErrorInfo
+    test <@ vm'.HasErrors = true @>
+    test <@ vm'.GetErrors name |> Seq.cast |> Seq.toList = [(validate m1).Value] @>
 
-      test <@ vm'.HasErrors = true @>
-      test <@ vm'.GetErrors name |> Seq.cast |> Seq.toList = [(validate m1).Value] @>
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
-
-      test <@ vm'.HasErrors = true @>
-      test <@ vm'.GetErrors name |> Seq.cast |> Seq.toList = [(validate m2).Value] @>
-    }
+    test <@ vm'.HasErrors = true @>
+    test <@ vm'.GetErrors name |> Seq.cast |> Seq.toList = [(validate m2).Value] @>
 
 
-  [<Fact>]
-  let ``when validate returns no ValueNone after returning ValueSome, HasErrors should return false and GetErrors should return an empty collection`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
+  [<Property>]
+  let ``when validate returns no ValueNone after returning ValueSome, HasErrors should return false and GetErrors should return an empty collection``
+      ([<IdentifierName>] name: string) (m1: int) =
+    property {
       let! m2 = Gen.auto<int> |> Gen.notEqualTo m1
 
       let get _ = ""
@@ -974,175 +814,131 @@ module TwoWayValidate =
 module Cmd =
 
 
-  [<Fact>]
-  let ``the retrieved command's Execute should call dispatch once with the inner value returned by exec`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m = Gen.auto<int>
-      let! p = Gen.auto<obj> |> Gen.withNull
+  [<Property>]
+  let ``the retrieved command's Execute should call dispatch once with the inner value returned by exec``
+      ([<IdentifierName>] name: string) (m: int) ([<NullableObj>] p: obj | null) =
+    let exec m = if m < 0 then ValueNone else ValueSome (string m)
+    let canExec m = m < 0
 
-      let exec m = if m < 0 then ValueNone else ValueSome (string m)
-      let canExec m = m < 0
+    let binding = cmd exec canExec name
+    let vm = TestVm(m, binding)
 
-      let binding = cmd exec canExec name
-      let vm = TestVm(m, binding)
+    (vm.Get name : ICommand).Execute(p)
 
-      (vm.Get name : ICommand).Execute(p)
-
-      match exec m with
-      | ValueSome msg -> test <@ vm.Dispatches = [msg] @>
-      | ValueNone -> test <@ vm.Dispatches = [] @>
-    }
+    match exec m with
+    | ValueSome msg -> test <@ vm.Dispatches = [msg] @>
+    | ValueNone -> test <@ vm.Dispatches = [] @>
 
 
-  [<Fact>]
-  let ``the retrieved command's CanExecute should return the value returned by canExec`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m = Gen.auto<int>
-      let! p = Gen.auto<obj> |> Gen.withNull
+  [<Property>]
+  let ``the retrieved command's CanExecute should return the value returned by canExec``
+      ([<IdentifierName>] name: string) (m: int) ([<NullableObj>] p: obj | null) =
+    let exec m = if m < 0 then ValueNone else ValueSome (string m)
+    let canExec m = m < 0
 
-      let exec m = if m < 0 then ValueNone else ValueSome (string m)
-      let canExec m = m < 0
+    let binding = cmd exec canExec name
+    let vm = TestVm(m, binding)
 
-      let binding = cmd exec canExec name
-      let vm = TestVm(m, binding)
-
-      test <@ (vm.Get name : ICommand).CanExecute(p) = canExec m @>
-    }
+    test <@ (vm.Get name : ICommand).CanExecute(p) = canExec m @>
 
 
-  [<Fact>]
-  let ``when model is updated, should trigger CanExecuteChanged iff the output of canExec changes`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when model is updated, should trigger CanExecuteChanged iff the output of canExec changes``
+      ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let exec m = if m < 0 then ValueNone else ValueSome (string m)
+    let canExec m = m < 0
 
-      let exec m = if m < 0 then ValueNone else ValueSome (string m)
-      let canExec m = m < 0
+    let binding = cmd exec canExec name
+    let vm = TestVm(m1, binding)
 
-      let binding = cmd exec canExec name
-      let vm = TestVm(m1, binding)
+    vm.TrackCecTriggersFor name
+    vm.UpdateModel m2
 
-      vm.TrackCecTriggersFor name
-      vm.UpdateModel m2
-
-      test <@ vm.NumCecTriggersFor name = if canExec m1 = canExec m2 then 0 else 1 @>
-    }
+    test <@ vm.NumCecTriggersFor name = if canExec m1 = canExec m2 then 0 else 1 @>
 
 
-  [<Fact>]
-  let ``when model is updated, should never trigger PC`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when model is updated, should never trigger PC`` ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let exec m = if m < 0 then ValueNone else ValueSome (string m)
+    let canExec m = m < 0
 
-      let exec m = if m < 0 then ValueNone else ValueSome (string m)
-      let canExec m = m < 0
+    let binding = cmd exec canExec name
+    let vm = TestVm(m1, binding)
 
-      let binding = cmd exec canExec name
-      let vm = TestVm(m1, binding)
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
-
-      test <@ vm.NumPcTriggersFor name = 0 @>
-    }
+    test <@ vm.NumPcTriggersFor name = 0 @>
 
 
 
 module CmdParam =
 
 
-  [<Fact>]
-  let ``the retrieved command's Execute should call dispatch once with the inner value returned by exec`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m = Gen.auto<int>
-      let! p = Gen.auto<string>
+  [<Property>]
+  let ``the retrieved command's Execute should call dispatch once with the inner value returned by exec``
+      ([<IdentifierName>] name: string) (m: int) (p: string) =
+    let exec (p: string) m = if p.Length + m < 0 then ValueNone else ValueSome (string m + p)
+    let canExec (p: string) m = p.Length + m < 0
 
-      let exec (p: string) m = if p.Length + m < 0 then ValueNone else ValueSome (string m + p)
-      let canExec (p: string) m = p.Length + m < 0
+    let binding = cmdParam name exec canExec
+    let vm = TestVm(m, binding)
 
-      let binding = cmdParam name exec canExec
-      let vm = TestVm(m, binding)
+    (vm.Get name : ICommand).Execute(p)
 
-      (vm.Get name : ICommand).Execute(p)
-
-      match exec p m with
-      | ValueSome msg -> test <@ vm.Dispatches = [msg] @>
-      | ValueNone -> test <@ vm.Dispatches = [] @>
-    }
+    match exec p m with
+    | ValueSome msg -> test <@ vm.Dispatches = [msg] @>
+    | ValueNone -> test <@ vm.Dispatches = [] @>
 
 
-  [<Fact>]
-  let ``the retrieved command's CanExecute should return the value returned by canExec`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m = Gen.auto<int>
-      let! p = Gen.auto<string>
+  [<Property>]
+  let ``the retrieved command's CanExecute should return the value returned by canExec``
+      ([<IdentifierName>] name: string) (m: int) (p: string) =
+    let exec (p: string) m = if p.Length + m < 0 then ValueNone else ValueSome (string m + p)
+    let canExec (p: string) m = p.Length + m < 0
 
-      let exec (p: string) m = if p.Length + m < 0 then ValueNone else ValueSome (string m + p)
-      let canExec (p: string) m = p.Length + m < 0
+    let binding = cmdParam name exec canExec
+    let vm = TestVm(m, binding)
 
-      let binding = cmdParam name exec canExec
-      let vm = TestVm(m, binding)
-
-      test <@ (vm.Get name : ICommand).CanExecute(p) = canExec p m @>
-    }
+    test <@ (vm.Get name : ICommand).CanExecute(p) = canExec p m @>
 
 
-  [<Fact>]
-  let ``when model is updated, should always trigger CanExecuteChanged`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when model is updated, should always trigger CanExecuteChanged`` ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let exec (p: string) m = if p.Length + m < 0 then ValueNone else ValueSome (string m + p)
+    let canExec (p: string) m = p.Length + m < 0
 
-      let exec (p: string) m = if p.Length + m < 0 then ValueNone else ValueSome (string m + p)
-      let canExec (p: string) m = p.Length + m < 0
+    let binding = cmdParam name exec canExec
+    let vm = TestVm(m1, binding)
 
-      let binding = cmdParam name exec canExec
-      let vm = TestVm(m1, binding)
+    vm.TrackCecTriggersFor name
+    vm.UpdateModel m2
 
-      vm.TrackCecTriggersFor name
-      vm.UpdateModel m2
-
-      test <@ vm.NumCecTriggersFor name = 1 @>
-    }
+    test <@ vm.NumCecTriggersFor name = 1 @>
 
 
-  [<Fact>]
-  let ``when model is updated, should never trigger PC`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when model is updated, should never trigger PC`` ([<IdentifierName>] name: string) (m1: int) (m2: int) =
+    let exec (p: string) m = if p.Length + m < 0 then ValueNone else ValueSome (string m + p)
+    let canExec (p: string) m = p.Length + m < 0
 
-      let exec (p: string) m = if p.Length + m < 0 then ValueNone else ValueSome (string m + p)
-      let canExec (p: string) m = p.Length + m < 0
+    let binding = cmdParam name exec canExec
+    let vm = TestVm(m1, binding)
 
-      let binding = cmdParam name exec canExec
-      let vm = TestVm(m1, binding)
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
-
-      test <@ vm.NumPcTriggersFor name = 0 @>
-    }
+    test <@ vm.NumPcTriggersFor name = 0 @>
 
 
 
 module SubModel =
 
 
-  [<Fact>]
-  let ``when retrieved and getModel returns ValueSome, should return a ViewModel whose CurrentModel is the inner value returned by getModel`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
+  [<Property>]
+  let ``when retrieved and getModel returns ValueSome, should return a ViewModel whose CurrentModel is the inner value returned by getModel``
+      ([<IdentifierName>] name: string) (sticky: bool) =
+    property {
       let! m1 = Gen.auto<byte * int>
       let! m2 = Gen.auto<byte * int>
-      let! sticky = Gen.bool
 
       let getModel (m: byte * int) = (snd m) / 2 |> ValueSome
       let toMsg _ = ""
@@ -1158,12 +954,11 @@ module SubModel =
     }
 
 
-  [<Fact>]
-  let ``when retrieved initially and getModel returns ValueNone, should return null`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
+  [<Property>]
+  let ``when retrieved initially and getModel returns ValueNone, should return null``
+      ([<IdentifierName>] name: string) (sticky: bool) =
+    property {
       let! m = Gen.auto<byte * int>
-      let! sticky = Gen.bool
 
       let getModel _ = ValueNone
       let toMsg _ = ""
@@ -1175,14 +970,13 @@ module SubModel =
     }
 
 
-  [<Fact>]
-  let ``when retrieved after update and getModel changes between ValueSome and ValueNone, should return null if sticky is false, otherwise the last non-null value`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
+  [<Property>]
+  let ``when retrieved after update and getModel changes between ValueSome and ValueNone, should return null if sticky is false, otherwise the last non-null value``
+      ([<IdentifierName>] name: string) (sticky: bool) =
+    property {
       let! m1 = Gen.auto<byte * int>
       let! m2 = Gen.auto<byte * int> |> Gen.notEqualTo m1
       let! m3 = Gen.auto<byte * int> |> Gen.notEqualTo m1  |> Gen.notEqualTo m2
-      let! sticky = Gen.bool
 
       let getModel (m: byte * int) =
         if m = m1 then (snd m) / 2 |> ValueSome
@@ -1209,13 +1003,12 @@ module SubModel =
     }
 
 
-  [<Fact>]
-  let ``when model is updated, should trigger PC once iff getModel changes from ValueNone to ValueSome, or from ValueSome to ValueNone when sticky is false`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
+  [<Property>]
+  let ``when model is updated, should trigger PC once iff getModel changes from ValueNone to ValueSome, or from ValueSome to ValueNone when sticky is false``
+      ([<IdentifierName>] name: string) (sticky: bool) =
+    property {
       let! m1 = Gen.auto<byte * int>
       let! m2 = Gen.auto<byte * int> |> Gen.notEqualTo m1
-      let! sticky = Gen.bool
 
       let getModel (m: byte * int) = if snd m < 0 then ValueNone else (snd m) / 2 |> ValueSome
       let toMsg _ = ""
@@ -1236,13 +1029,11 @@ module SubModel =
     }
 
 
-  [<Fact>]
-  let ``smoke test: when a sub-model OneWay binding is retrieved, returns the value returned by get`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! subName = Gen.auto<string>
+  [<Property>]
+  let ``smoke test: when a sub-model OneWay binding is retrieved, returns the value returned by get``
+      ([<IdentifierName>] name: string) (subName: string) (sticky: bool) =
+    property {
       let! m = Gen.auto<byte * int>
-      let! sticky = Gen.bool
 
       let getModel = snd >> ValueSome
       let toMsg _ = ""
@@ -1256,14 +1047,11 @@ module SubModel =
     }
 
 
-  [<Fact>]
-  let ``smoke test: when a sub-model TwoWay binding is set, dispatches the value returned by set transformed by toMsg`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! subName = Gen.auto<string>
+  [<Property>]
+  let ``smoke test: when a sub-model TwoWay binding is set, dispatches the value returned by set transformed by toMsg``
+      ([<IdentifierName>] name: string) (subName: string) (p: string) (sticky: bool) =
+    property {
       let! m = Gen.auto<byte * int>
-      let! p = Gen.auto<string>
-      let! sticky = Gen.bool
 
       let getModel : byte * int -> int voption = snd >> ValueSome
       let toMsg = String.length
@@ -1280,12 +1068,10 @@ module SubModel =
     }
 
 
-  [<Fact>]
-  let ``setMsgWithModel given current model after new submodel created`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! subName = Gen.auto<string>
-      let! initialModel = Gen.auto<int>
+  [<Property>]
+  let ``setMsgWithModel given current model after new submodel created``
+      ([<IdentifierName>] name: string) (subName: string) (initialModel: int) =
+    property {
       let! newModel = Gen.auto<int> |> Gen.notEqualTo initialModel
 
       let subBinding = cmd ValueSome (fun _ -> true) subName
@@ -1314,126 +1100,101 @@ module SubModelSeq =
       |> Seq.toList
     test <@ expected = actual @>
 
-  [<Fact>]
-  let ``when retrieved, should return an ObservableCollection with ViewModels whose CurrentModel is the corresponding value returned by getModels`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m = Gen.auto<Guid list>
+  [<Property>]
+  let ``when retrieved, should return an ObservableCollection with ViewModels whose CurrentModel is the corresponding value returned by getModels``
+      ([<IdentifierName>] name: string) (m: Guid list) =
+    let getModels = id
+    let getId = id
+    let toMsg = id
 
-      let getModels = id
-      let getId = id
-      let toMsg = id
+    let binding = subModelSeq name getModels getId toMsg []
+    let vm = TestVm(m, binding)
 
-      let binding = subModelSeq name getModels getId toMsg []
-      let vm = TestVm(m, binding)
-
-      testObservableCollectionContainsExpectedItems vm name m
-    }
+    testObservableCollectionContainsExpectedItems vm name m
 
 
-  [<Fact>]
-  let ``when model is updated, should never trigger PC`` () =  // because this binding should only trigger CC
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m1 = Gen.auto<Guid list>
-      let! m2 = Gen.auto<Guid list>
+  [<Property>]
+  let ``when model is updated, should never trigger PC``
+      ([<IdentifierName>] name: string) (m1: Guid list) (m2: Guid list) =  // because this binding should only trigger CC
+    let getModels = id
+    let getId = id
+    let toMsg = id
 
-      let getModels = id
-      let getId = id
-      let toMsg = id
+    let binding = subModelSeq name getModels getId toMsg []
+    let vm = TestVm(m1, binding)
 
-      let binding = subModelSeq name getModels getId toMsg []
-      let vm = TestVm(m1, binding)
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
-
-      test <@ vm.NumPcTriggersFor name = 0 @>
-    }
+    test <@ vm.NumPcTriggersFor name = 0 @>
 
 
-  [<Fact>]
-  let ``given elements are the same, when model is updated, should not trigger CC`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! m = Gen.auto<Guid list>
+  [<Property>]
+  let ``given elements are the same, when model is updated, should not trigger CC``
+      ([<IdentifierName>] name: string) (m: Guid list) =
+    let getModels = id
+    let getId = id
+    let toMsg = id
 
-      let getModels = id
-      let getId = id
-      let toMsg = id
+    let binding = subModelSeq name getModels getId toMsg []
+    let vm = TestVm(m, binding)
 
-      let binding = subModelSeq name getModels getId toMsg []
-      let vm = TestVm(m, binding)
+    vm.TrackCcTriggersFor name
 
-      vm.TrackCcTriggersFor name
+    vm.UpdateModel m
 
-      vm.UpdateModel m
-
-      test <@ vm.NumCcTriggersFor name = 0 @>
-    }
+    test <@ vm.NumCcTriggersFor name = 0 @>
 
 
-  [<Fact>]
-  let ``smoke test: when a sub-model OneWay binding is retrieved, returns the value returned by get`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! subName = Gen.auto<string>
-      let! m = Gen.auto<Guid list>
+  [<Property>]
+  let ``smoke test: when a sub-model OneWay binding is retrieved, returns the value returned by get``
+      ([<IdentifierName>] name: string) (subName: string) (m: Guid list) =
+    let getModels = id
+    let getId = id
+    let toMsg = id
+    let subGet = string
 
-      let getModels = id
-      let getId = id
-      let toMsg = id
-      let subGet = string
+    let subBinding = oneWay subGet subName
+    let binding = subModelSeq name getModels getId toMsg [subBinding]
+    let vm = TestVm(m, binding)
 
-      let subBinding = oneWay subGet subName
-      let binding = subModelSeq name getModels getId toMsg [subBinding]
-      let vm = TestVm(m, binding)
-
-      let actual =
-        vm.Get name
-        |> unbox<ObservableCollection<DynamicViewModel<Guid, obj>>>
-        |> Seq.map (fun vm -> vm.Get subName |> unbox<string>)
-        |> Seq.toList
-
-      let expected = getModels m |> Seq.map subGet |> Seq.toList
-      test <@ expected = actual @>
-    }
-
-
-  [<Fact>]
-  let ``smoke test: when a sub-model TwoWay binding is set, dispatches the value returned by set transformed by toMsg`` () =
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! subName = Gen.auto<string>
-      let! m = Gen.auto<Guid list>
-      let! p = Gen.auto<string>
-
-      let getModels = id
-      let getId = string
-      let toMsg (id: string, subMsg: string) = (id + subMsg).Length
-      let subGet = string
-      let subSet (p: string) (m: Guid) = p + string m
-
-      let subBinding = twoWay subGet subSet subName
-      let binding = subModelSeq name getModels getId toMsg [subBinding]
-      let vm = TestVm(m, binding)
-
+    let actual =
       vm.Get name
-      |> unbox<ObservableCollection<DynamicViewModel<Guid, string>>>
-      |> Seq.iter (fun vm -> vm.Set subName p)
+      |> unbox<ObservableCollection<DynamicViewModel<Guid, obj>>>
+      |> Seq.map (fun vm -> vm.Get subName |> unbox<string>)
+      |> Seq.toList
 
-      let expected = m |> getModels |> List.map (fun m -> (getId m, subSet p m) |> toMsg)
-      test <@ expected = vm.Dispatches @>
-    }
+    let expected = getModels m |> Seq.map subGet |> Seq.toList
+    test <@ expected = actual @>
+
+
+  [<Property>]
+  let ``smoke test: when a sub-model TwoWay binding is set, dispatches the value returned by set transformed by toMsg``
+      ([<IdentifierName>] name: string) (subName: string) (m: Guid list) (p: string) =
+    let getModels = id
+    let getId = string
+    let toMsg (id: string, subMsg: string) = (id + subMsg).Length
+    let subGet = string
+    let subSet (p: string) (m: Guid) = p + string m
+
+    let subBinding = twoWay subGet subSet subName
+    let binding = subModelSeq name getModels getId toMsg [subBinding]
+    let vm = TestVm(m, binding)
+
+    vm.Get name
+    |> unbox<ObservableCollection<DynamicViewModel<Guid, string>>>
+    |> Seq.iter (fun vm -> vm.Set subName p)
+
+    let expected = m |> getModels |> List.map (fun m -> (getId m, subSet p m) |> toMsg)
+    test <@ expected = vm.Dispatches @>
 
 
 
 module SubModelSelectedItem =
 
 
-  [<Fact>]
-  let ``Should return the VM corresponding to the ID that has been set`` () =
-    Property.check <| property {
-      let! subModelSeqName = identifierNameGen
+  [<Property>]
+  let ``Should return the VM corresponding to the ID that has been set`` ([<IdentifierName>] subModelSeqName: string) =
+    property {
       let! selectedItemName = identifierNameGen |> Gen.notEqualTo subModelSeqName
       let! m = Gen.auto<int * Guid list>
       let! selectedSubModel =
@@ -1463,10 +1224,9 @@ module SubModelSelectedItem =
     }
 
 
-  [<Fact>]
-  let ``when set, should dispatch the message returned by set`` () =
-    Property.check <| property {
-      let! subModelSeqName = identifierNameGen
+  [<Property>]
+  let ``when set, should dispatch the message returned by set`` ([<IdentifierName>] subModelSeqName: string) =
+    property {
       let! selectedItemName = identifierNameGen |> Gen.notEqualTo subModelSeqName
       let! m = Gen.auto<int * Guid list>
       let! selectedSubModel =
@@ -1528,30 +1288,24 @@ module SubModelSelectedItem =
 
 module CacheEffect =
 
-  [<Fact>]
-  let ``model mapping called exactly once when Get called twice`` () =
+  [<Property>]
+  let ``model mapping called exactly once when Get called twice``
+      ([<IdentifierName>] name: string) (model: int) (bindingComponsitionOrder: bool) =
+    let mapping = InvokeTester id
+    let cachingAndMapping =
+      if bindingComponsitionOrder
+      then Binding.mapModel mapping.Fn >> Binding.addCaching
+      else Binding.addCaching >> Binding.mapModel mapping.Fn
+    let binding =
+      name
+      |> Binding.OneWay.id
+      |> cachingAndMapping
+    let vm = TestVm(model, binding)
 
-    Property.check <| property {
-      let! name = identifierNameGen
-      let! model = Gen.auto<int>
-      let! bindingComponsitionOrder = Gen.bool
+    vm.Get name |> ignore // populate cache
+    vm.Get name |> ignore
 
-      let mapping = InvokeTester id
-      let cachingAndMapping =
-        if bindingComponsitionOrder
-        then Binding.mapModel mapping.Fn >> Binding.addCaching
-        else Binding.addCaching >> Binding.mapModel mapping.Fn
-      let binding =
-        name
-        |> Binding.OneWay.id
-        |> cachingAndMapping
-      let vm = TestVm(model, binding)
-
-      vm.Get name |> ignore // populate cache
-      vm.Get name |> ignore
-
-      test <@ 1 = mapping.Count @>
-    }
+    test <@ 1 = mapping.Count @>
 
 
   [<Fact>]

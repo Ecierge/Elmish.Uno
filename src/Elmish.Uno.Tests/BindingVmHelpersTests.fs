@@ -5,6 +5,7 @@ open System
 open Xunit
 open Hedgehog
 open Hedgehog.FSharp
+open Hedgehog.Xunit
 open Swensen.Unquote
 
 open Elmish.Uno
@@ -34,7 +35,7 @@ module Initialize =
 module Get =
 
   let check<'a when 'a : equality and 'a : not null> (g: Gen<'a>) =
-    Property.check <| property {
+    property {
       let! expectedModel = g
 
       let binding =
@@ -49,13 +50,15 @@ module Get =
       test <@ actualModel = Ok expectedModel @>
     }
 
-  [<Fact>]
+  [<Property>]
   let ``get succeeds for various types`` () =
-    Gen.auto<float> |> check
-    Gen.auto<int32> |> check
-    Gen.auto<Guid> |> check
-    Gen.auto<string> |> Gen.withNull |> check
-    Gen.auto<obj> |> Gen.withNull |> check
+    property {
+      do! Gen.auto<float> |> check
+      do! Gen.auto<int32> |> check
+      do! Gen.auto<Guid> |> check
+      do! Gen.auto<string> |> Gen.withNull |> check
+      do! Gen.auto<obj> |> Gen.withNull |> check
+    }
 
 
   [<Fact>]
@@ -79,7 +82,7 @@ module Get =
 module Set =
 
   let check<'a when 'a : equality and 'a : not null> (g: Gen<'a>) =
-    Property.check <| property {
+    property {
       let! initialModel = g
       let! newModel = g |> Gen.notEqualTo initialModel
 
@@ -97,19 +100,21 @@ module Set =
       test <@ model.Value = newModel @>
     }
 
-  [<Fact>]
+  [<Property>]
   let ``set successful for various types`` () =
-    Gen.auto<float> |> check
-    Gen.auto<int32> |> check
-    Gen.auto<Guid> |> check
-    Gen.auto<string> |> Gen.withNull |> check
-    Gen.auto<obj> |> Gen.withNull |> check
+    property {
+      do! Gen.auto<float> |> check
+      do! Gen.auto<int32> |> check
+      do! Gen.auto<Guid> |> check
+      do! Gen.auto<string> |> Gen.withNull |> check
+      do! Gen.auto<obj> |> Gen.withNull |> check
+    }
 
 
 module Update =
 
   let check<'a when 'a : equality and 'a : not null> (g: Gen<'a>) =
-    Property.check <| property {
+    property {
       let! initialModel = g
       let! newModel = g |> Gen.notEqualTo initialModel
 
@@ -129,10 +134,12 @@ module Update =
       test <@ updateResult |> List.length = 1 @>
     }
 
-  [<Fact>]
+  [<Property>]
   let ``update successful for various types`` () =
-    Gen.auto<float> |> check
-    Gen.auto<int32> |> check
-    Gen.auto<Guid> |> check
-    Gen.auto<string> |> Gen.withNull |> check
-    Gen.auto<obj> |> Gen.withNull |> check
+    property {
+      do! Gen.auto<float> |> check
+      do! Gen.auto<int32> |> check
+      do! Gen.auto<Guid> |> check
+      do! Gen.auto<string> |> Gen.withNull |> check
+      do! Gen.auto<obj> |> Gen.withNull |> check
+    }

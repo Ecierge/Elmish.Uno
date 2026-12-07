@@ -37,6 +37,7 @@
     <PackageVersion Include="FSharp.Interop.Dynamic" Version="5.0.1.268" />
     <PackageVersion Include="FSharp.Core" Version="10.1.302" />
     <PackageVersion Include="Hedgehog" Version="2.0.4" />
+    <PackageVersion Include="Hedgehog.Xunit.v3" Version="2.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Http" Version="$(MicrosoftExtensionsVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="$(MicrosoftExtensionsVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="$(MicrosoftExtensionsVersion)" />

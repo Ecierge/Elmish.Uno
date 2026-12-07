@@ -7,9 +7,9 @@ open System.Collections.Specialized
 open System.ComponentModel
 open System.Windows.Input
 
-open Xunit
 open Hedgehog
 open Hedgehog.FSharp
+open Hedgehog.Xunit
 open Swensen.Unquote
 
 open Elmish.Uno
@@ -147,43 +147,33 @@ module Helpers =
 module OneWay =
 
 
-  [<Fact>]
-  let ``when retrieved, should always return the value returned by get`` () =
-    Property.check <| property {
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when retrieved, should always return the value returned by get`` (m1: int) (m2: int) =
+    let get = string<int>
 
-      let get = string<int>
+    let binding = oneWay get TestVm.GetPropertyName
+    let vm = TestVm(m1, binding)
 
-      let binding = oneWay get TestVm.GetPropertyName
-      let vm = TestVm(m1, binding)
+    test <@ vm.GetProperty = get m1 @>
 
-      test <@ vm.GetProperty = get m1 @>
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
-
-      test <@ vm.GetProperty = get m2 @>
-  }
+    test <@ vm.GetProperty = get m2 @>
 
 
-  [<Fact>]
-  let ``when model is updated, should trigger PC once iff the return value of get changes`` () =
-    Property.check <| property {
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when model is updated, should trigger PC once iff the return value of get changes`` (m1: int) (m2: int) =
+    let get = string<int>
 
-      let get = string<int>
+    let binding = oneWay get TestVm.GetPropertyName
+    let vm = TestVm(m1, binding)
+    let _ = vm.GetProperty
 
-      let binding = oneWay get TestVm.GetPropertyName
-      let vm = TestVm(m1, binding)
-      let _ = vm.GetProperty
+    vm.UpdateModel m2
+    test <@ vm.NumPcTriggersFor TestVm.GetPropertyName = if get m1 = get m2 then 0 else 1 @>
 
-      vm.UpdateModel m2
-      test <@ vm.NumPcTriggersFor TestVm.GetPropertyName = if get m1 = get m2 then 0 else 1 @>
-  }
-
-  [<Fact>]
-  let ``on model increment, sticky-to-even binding returns even number`` () =
+  [<Property>]
+  let ``on model increment, sticky-to-even binding returns even number`` (m: int) =
     let isEven x = x % 2 = 0
 
     let returnEven a =
@@ -191,159 +181,121 @@ module OneWay =
       | b when isEven b -> b
       | _ -> a
 
-    Property.check <| property {
-      let! m = Gen.auto<int>
+    let binding = (oneWay id >> Binding.addSticky isEven) TestVm.GetPropertyName
+    let vm = TestVm(m, binding)
+    // Binding must be triggered first to memoize the value
+    let _ = vm.GetProperty
 
-      let binding = (oneWay id >> Binding.addSticky isEven) TestVm.GetPropertyName
-      let vm = TestVm(m, binding)
-      // Binding must be triggered first to memoize the value
-      let _ = vm.GetProperty
-
-      vm.UpdateModel (m + 1)
-      test <@ vm.GetProperty = returnEven m (m + 1) @>
-    }
+    vm.UpdateModel (m + 1)
+    test <@ vm.GetProperty = returnEven m (m + 1) @>
 
 module OneWayLazy =
 
 
-  [<Fact>]
-  let ``when retrieved initially, should return the value returned by map`` () =
-    Property.check <| property {
-      let! m = Gen.auto<int>
+  [<Property>]
+  let ``when retrieved initially, should return the value returned by map`` (m: int) =
+    let get = string<int>
+    let equals = (=)
+    let map = String.length
 
-      let get = string<int>
-      let equals = (=)
-      let map = String.length
+    let binding = oneWayLazy get equals map TestVm.GetPropertyName
+    let vm = TestVm(m, binding)
 
-      let binding = oneWayLazy get equals map TestVm.GetPropertyName
-      let vm = TestVm(m, binding)
-
-      test <@ vm.GetProperty = (m |> get |> map) @>
-  }
+    test <@ vm.GetProperty = (m |> get |> map) @>
 
 
-  [<Fact>]
-  let ``when retrieved after update and equals returns false, should return the value returned by map`` () =
-    Property.check <| property {
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when retrieved after update and equals returns false, should return the value returned by map`` (m1: int) (m2: int) =
+    let get = string<int>
+    let equals _ _ = false
+    let map = String.length
 
-      let get = string<int>
-      let equals _ _ = false
-      let map = String.length
+    let binding = oneWayLazy get equals map TestVm.GetPropertyName
+    let vm = TestVm(m1, binding)
+    vm.UpdateModel m2
 
-      let binding = oneWayLazy get equals map TestVm.GetPropertyName
-      let vm = TestVm(m1, binding)
-      vm.UpdateModel m2
-
-      test <@ vm.GetProperty = (m2 |> get |> map) @>
-  }
+    test <@ vm.GetProperty = (m2 |> get |> map) @>
 
 
-  [<Fact>]
-  let ``when retrieved after update and equals returns true, should return the previous value returned by map`` () =
-    Property.check <| property {
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when retrieved after update and equals returns true, should return the previous value returned by map``
+      (m1: int) (m2: int) =
+    let get = string<int>
+    let equals _ _ = true
+    let map = String.length
 
-      let get = string<int>
-      let equals _ _ = true
-      let map = String.length
+    let binding = oneWayLazy get equals map TestVm.GetPropertyName
+    let vm = TestVm(m1, binding)
+    let _ = vm.GetProperty  // populate cache
+    vm.UpdateModel m2
 
-      let binding = oneWayLazy get equals map TestVm.GetPropertyName
-      let vm = TestVm(m1, binding)
-      let _ = vm.GetProperty  // populate cache
-      vm.UpdateModel m2
-
-      test <@ vm.GetProperty = (m1 |> get |> map) @>
-  }
+    test <@ vm.GetProperty = (m1 |> get |> map) @>
 
 
-  [<Fact>]
-  let ``when retrieved, updated, and retrieved again, should call map once after the update iff equals returns false`` () =
-    Property.check <| property {
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
-      let! eq = Gen.bool
+  [<Property>]
+  let ``when retrieved, updated, and retrieved again, should call map once after the update iff equals returns false``
+      (m1: int) (m2: int) (eq: bool) =
+    let get = string
+    let equals _ _ = eq
+    let map = InvokeTester String.length
 
-      let get = string
-      let equals _ _ = eq
-      let map = InvokeTester String.length
+    let binding = oneWayLazy get equals map.Fn TestVm.GetPropertyName
+    let vm = TestVm(m1, binding)
 
-      let binding = oneWayLazy get equals map.Fn TestVm.GetPropertyName
-      let vm = TestVm(m1, binding)
+    let _ = vm.GetProperty
+    vm.UpdateModel m2
+    map.Reset ()
+    let _ = vm.GetProperty
 
-      let _ = vm.GetProperty
-      vm.UpdateModel m2
-      map.Reset ()
-      let _ = vm.GetProperty
-
-      test <@ map.Count = if eq then 0 else 1 @>
-  }
+    test <@ map.Count = if eq then 0 else 1 @>
 
 
-  [<Fact>]
-  let ``map should never be called during model update`` () =
-    Property.check <| property {
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``map should never be called during model update`` (m1: int) (m2: int) =
+    let get = string
+    let equals = (=)
+    let map = InvokeTester String.length
 
-      let get = string
-      let equals = (=)
-      let map = InvokeTester String.length
+    let binding = oneWayLazy get equals map.Fn TestVm.GetPropertyName
+    let vm = TestVm(m1, binding)
+    let _ = vm.GetProperty
 
-      let binding = oneWayLazy get equals map.Fn TestVm.GetPropertyName
-      let vm = TestVm(m1, binding)
-      let _ = vm.GetProperty
+    test <@ map.Count = 1 @>
 
-      test <@ map.Count = 1 @>
+    vm.UpdateModel m2
 
-      vm.UpdateModel m2
-
-      test <@ map.Count = 1 @>
-  }
+    test <@ map.Count = 1 @>
 
 
-  [<Fact>]
-  let ``when retrieved several times between updates, map is called at most once`` () =
-    Property.check <| property {
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
+  [<Property>]
+  let ``when retrieved several times between updates, map is called at most once`` (m1: int) (m2: int) =
+    let get = string
+    let equals = (=)
+    let map = InvokeTester String.length
 
-      let get = string
-      let equals = (=)
-      let map = InvokeTester String.length
+    let binding = oneWayLazy get equals map.Fn TestVm.GetPropertyName
+    let vm = TestVm(m1, binding)
 
-      let binding = oneWayLazy get equals map.Fn TestVm.GetPropertyName
-      let vm = TestVm(m1, binding)
+    let _ = vm.GetProperty
+    let _ = vm.GetProperty
+    test <@ map.Count <= 1 @>
 
-      let _ = vm.GetProperty
-      let _ = vm.GetProperty
-      test <@ map.Count <= 1 @>
-
-      map.Reset ()
-      vm.UpdateModel m2
-      let _ = vm.GetProperty
-      let _ = vm.GetProperty
-      test <@ map.Count <= 1 @>
-    }
+    map.Reset ()
+    vm.UpdateModel m2
+    let _ = vm.GetProperty
+    let _ = vm.GetProperty
+    test <@ map.Count <= 1 @>
 
 
-  [<Fact>]
-  let ``when model is updated, should trigger PC once iff equals is false`` () =
-    Property.check <| property {
-      let! m1 = Gen.auto<int>
-      let! m2 = Gen.auto<int>
-      let! eq = Gen.bool
+  [<Property>]
+  let ``when model is updated, should trigger PC once iff equals is false`` (m1: int) (m2: int) (eq: bool) =
+    let get = string
+    let equals _ _ = eq
+    let map = String.length
 
-      let get = string
-      let equals _ _ = eq
-      let map = String.length
+    let binding = oneWayLazy get equals map TestVm.GetPropertyName
+    let vm = TestVm(m1, binding)
+    let _ = vm.GetProperty
+    vm.UpdateModel m2
 
-      let binding = oneWayLazy get equals map TestVm.GetPropertyName
-      let vm = TestVm(m1, binding)
-      let _ = vm.GetProperty
-      vm.UpdateModel m2
-
-      test <@ vm.NumPcTriggersFor TestVm.GetPropertyName = if not eq then 1 else 0 @>
-  }
+    test <@ vm.NumPcTriggersFor TestVm.GetPropertyName = if not eq then 1 else 0 @>
