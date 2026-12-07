@@ -567,6 +567,8 @@ type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
 /// a static child view model creates a validated binding on the first read of its property.
 type SubModelErrorsSubscription(loggingArgs: LoggingViewModelArgs, name: string, onChildHasErrorsChanged: unit -> unit) =
 
+  // Both notifications: ViewModelBase raises both, and a view model of the application's own can raise
+  // only ErrorsChanged. Hearing a change twice is harmless, because the parent announces a value once
   let listenTo (vm: obj) =
     match vm with
     | :? System.ComponentModel.INotifyPropertyChanged as child ->
@@ -574,6 +576,9 @@ type SubModelErrorsSubscription(loggingArgs: LoggingViewModelArgs, name: string,
         // An empty or null name means that all properties changed
         if String.IsNullOrEmpty args.PropertyName || args.PropertyName = "HasErrors" then
           onChildHasErrorsChanged ())
+    | _ -> ()
+    match vm with
+    | :? System.ComponentModel.INotifyDataErrorInfo as child -> child.ErrorsChanged.Add (fun _ -> onChildHasErrorsChanged ())
     | _ -> ()
 
   // A child is a view model, or the collection of view models that SubModelT.seq creates

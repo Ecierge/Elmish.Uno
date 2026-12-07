@@ -149,7 +149,7 @@ Binding.entityValidation (fun m ->
 
 By default the `HasErrors` of a view model does not include the errors of its child view models. Add `Binding.addSubModelErrors` to a `subModel`, `subModelOpt`, `subModelSeq`, `subModelWin` or `subModelDialog` binding (typed or not), and the errors of the view models that the binding creates count in the `HasErrors` of the parent. `Binding.addSubModelErrorsWhen` counts them only while a predicate of the model holds, for example when a view model has a child for each type of an entity and only the selected type is relevant.
 
-The parent raises `PropertyChanged` for `HasErrors` itself when the aggregate changes, also when a static child view model creates its validated bindings on the first read of its property, so a parent needs no code of its own to follow its children.
+The parent raises `PropertyChanged` for `HasErrors` itself when the aggregate changes, also when a static child view model creates its validated bindings on the first read of its property, so a parent needs no code of its own to follow its children. A child view model that you implement yourself is heard when it raises `ErrorsChanged` or `PropertyChanged` for `HasErrors`.
 
 With `SubModelT.seq` the errors of every view model of the collection count. The factory must return a collection, such as an array, a list or an `ObservableCollection`: a lazy sequence is not read, and an error is logged. View models that the application adds to the collection later count when `HasErrors` is read, but the parent announces their changes only after its next update.
 

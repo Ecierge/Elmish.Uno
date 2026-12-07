@@ -263,6 +263,31 @@ type internal ParentWithOwnRuleVm(args: ViewModelArgs<int, string>) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// A child view model that is not a ViewModelBase and announces its errors through ErrorsChanged only.
+type internal OwnChildVm(args: ViewModelArgs<int, string>) =
+  let errorsChanged = DelegateEvent<EventHandler<DataErrorsChangedEventArgs>>()
+  let mutable errors : string list = []
+
+  member vm.SetErrors (value: string list) =
+    errors <- value
+    errorsChanged.Trigger [| box vm; box (DataErrorsChangedEventArgs "Value") |]
+
+  interface IViewModel<int, string> with
+    member _.CurrentModel = args.initialModel
+    member _.UpdateModel _ = ()
+
+  interface INotifyDataErrorInfo with
+    [<CLIEvent>]
+    member _.ErrorsChanged = errorsChanged.Publish
+    member _.HasErrors = not errors.IsEmpty
+    member _.GetErrors _ = errors :> System.Collections.IEnumerable
+
+/// A static view model whose child is not a ViewModelBase, and the errors of the child count in HasErrors.
+type internal OwnChildParentVm(args: ViewModelArgs<int, string>) =
+  inherit ViewModelBase<int, string>(args)
+
+  member vm.Child = vm.Get (Binding.SubModelT.req OwnChildVm "Child" |> Binding.addSubModelErrors)
+
 [<AutoOpen>]
 module Helpers =
 
@@ -1011,6 +1036,23 @@ module SubModelErrors =
     IViewModel.updateModel (parent, 1)
 
     test <@ hasErrors parent @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
+
+
+  [<Fact>]
+  let ``when a child raises only ErrorsChanged, the parent must trigger PC on HasErrors once per change`` () =
+    let parent = OwnChildParentVm(args 1)
+    let child = parent.Child
+    let events = EventCounter parent
+
+    child.SetErrors [ "wrong" ]
+
+    test <@ hasErrors parent @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+    child.SetErrors []
+
+    test <@ hasErrors parent = false @>
     test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
 
 
