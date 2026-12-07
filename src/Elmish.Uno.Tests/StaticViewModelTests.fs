@@ -2,6 +2,7 @@
 
 open System
 open System.Collections.Concurrent
+open System.Collections.Generic
 open System.Collections.ObjectModel
 open System.Collections.Specialized
 open System.ComponentModel
@@ -213,6 +214,32 @@ type internal BoundOverridingVm(model: int) =
   override vm.HasErrors =
     vm.Get("HasErrors") (Binding.OneWayT.id >> Binding.mapModel (fun m -> m < 0) >> Binding.addValidation ValidatedVm.ErrorsOfPositive)
     && vm.Enabled
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// A static child view model whose errors are not in its model, and that announces them as a change of all properties.
+type internal ForcedChildVm(args: ViewModelArgs<int, string>) =
+  inherit ViewModelBase<int, string>(args)
+
+  member val Forced = false with get, set
+
+  override vm.HasErrors = base.HasErrors || vm.Forced
+
+  member vm.Force () =
+    vm.Forced <- true
+    vm.NotifyPropertyChanged ""
+
+/// A static view model whose child announces its errors as a change of all properties.
+type internal ForcedParentVm(args: ViewModelArgs<int, string>) =
+  inherit ViewModelBase<int, string>(args)
+
+  member vm.Child = vm.Get (Binding.SubModelT.req ForcedChildVm "Child" |> Binding.addSubModelErrors)
+
+/// A static view model whose child view models are in one collection that the factory makes, and their errors count in HasErrors.
+type internal CollectionParentVm(args: ViewModelArgs<int, string>, createChildren: ViewModelArgs<int, string> -> seq<ChildVm>) =
+  inherit ViewModelBase<int, string>(args)
+
+  member vm.Children = vm.Get (Binding.SubModelT.seq createChildren "Children" |> Binding.addSubModelErrors)
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
@@ -753,6 +780,22 @@ module SubModelErrors =
 
   let private hasErrors (vm: obj) = (vm :?> INotifyDataErrorInfo).HasErrors
 
+  let private twoChildren (toCollection: ChildVm array -> seq<ChildVm>) (childArgs: ViewModelArgs<int, string>) =
+    toCollection [| ChildVm childArgs; ChildVm childArgs |]
+
+  // Upcasts and not Seq.ofArray, which returns a lazy sequence over the array
+  let private asArray (vms: ChildVm array) = vms :> seq<ChildVm>
+
+  /// The kinds of collection that the factory of SubModelT.seq can return, by name
+  let private indexedCollections : (string * (ChildVm array -> seq<ChildVm>)) list =
+    [ "array", asArray
+      "list", (fun vms -> List.ofArray vms :> seq<ChildVm>)
+      "ObservableCollection", (fun vms -> ObservableCollection vms :> seq<ChildVm>) ]
+
+  let private allCollections =
+    ("HashSet", (fun (vms: ChildVm array) -> HashSet vms :> seq<ChildVm>)) :: indexedCollections
+
+
 
   [<Fact>]
   let ``when a child registers a validated binding on its first read, the parent must trigger PC on HasErrors once`` () =
@@ -838,6 +881,83 @@ module SubModelErrors =
     test <@ hasErrors child @>
     test <@ hasErrors parent @>
     test <@ hasErrors root @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  [<Fact>]
+  let ``SubModelT.seq: when a view model of the collection registers a validated binding on its first read, the parent must trigger PC on HasErrors once`` () =
+    for name, toCollection in allCollections do
+      let parent = CollectionParentVm(args (-1), twoChildren toCollection)
+      let children = parent.Children |> Seq.toArray // the view models have not registered their bindings yet
+      let events = EventCounter parent
+
+      test <@ (name, hasErrors parent) = (name, false) @>
+
+      children[1].Value |> ignore
+
+      test <@ (name, hasErrors parent) = (name, true) @>
+      test <@ (name, events.NumPcTriggersFor "HasErrors") = (name, 1) @>
+
+
+  [<Fact>]
+  let ``SubModelT.seq: when the model is updated and the view models of the collection get and lose errors, the parent must trigger PC on HasErrors once per change`` () =
+    let parent = CollectionParentVm(args 1, twoChildren asArray)
+    for child in parent.Children do
+      child.Value |> ignore
+    let events = EventCounter parent
+
+    parent.UpdateModel (-1) // both get errors
+
+    test <@ hasErrors parent @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+    parent.UpdateModel 3
+
+    test <@ hasErrors parent = false @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
+
+
+  [<Fact>]
+  let ``SubModelT.seq: a lazy sequence must not be read, and an error must be logged`` () =
+    let logger = Elmish.Uno.Tests.DynamicViewModelTests.ErrorLogger()
+    let created = ref 0
+    let createChildren childArgs =
+      Seq.init 2 (fun _ ->
+        created.Value <- created.Value + 1
+        ChildVm childArgs)
+    let loggingArgs = { LoggingViewModelArgs.none with log = logger }
+    let parent = CollectionParentVm({ args (-1) with loggingArgs = loggingArgs }, createChildren)
+
+    parent.Children |> ignore
+    hasErrors parent |> ignore
+
+    test <@ created.Value = 0 @> // reading would create view models that nothing else sees
+    test <@ logger.Errors.Count = 1 @>
+    test <@ logger.Errors[0].Contains "Children" @>
+
+
+  [<Fact>]
+  let ``SubModelT.seq: HasErrors with a counted collection must not allocate`` () =
+    for name, toCollection in indexedCollections do
+      let parent = CollectionParentVm(args (-1), twoChildren toCollection)
+      for child in parent.Children do
+        child.Value |> ignore
+      let parent' = parent :> INotifyDataErrorInfo
+
+      let allocated = allocatedBytes (fun () -> for _ in 1 .. 1000 do parent'.HasErrors |> ignore)
+
+      test <@ (name, parent'.HasErrors, allocated) = (name, true, 0L) @>
+
+
+  [<Fact>]
+  let ``when a child announces that all its properties changed, the parent must read its HasErrors again`` () =
+    let parent = ForcedParentVm(args 1)
+    let child = parent.Child
+    let events = EventCounter parent
+
+    child.Force ()
+
+    test <@ hasErrors parent @>
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
 

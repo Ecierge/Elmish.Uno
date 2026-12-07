@@ -151,6 +151,8 @@ By default the `HasErrors` of a view model does not include the errors of its ch
 
 The parent raises `PropertyChanged` for `HasErrors` itself when the aggregate changes, also when a static child view model creates its validated bindings on the first read of its property, so a parent needs no code of its own to follow its children.
 
+With `SubModelT.seq` the errors of every view model of the collection count. The factory must return a collection, such as an array, a list or an `ObservableCollection`: a lazy sequence is not read, and an error is logged. View models that the application adds to the collection later count when `HasErrors` is read, but the parent announces their changes only after its next update.
+
 #### Overriding `HasErrors`
 
 A `ViewModelBase` subclass can override `HasErrors`, and `INotifyDataErrorInfo.HasErrors` returns the override. Build it on `base.HasErrors` or compute it independently, but never read it through `INotifyDataErrorInfo` inside the override: that member calls the override again, and the call never ends. The view model checks `HasErrors` after an update of the model, after it registers a binding and when a counted child changes, and raises `PropertyChanged` for it when it finds a change. An override that changes at any other time announces it with `NotifyPropertyChanged "HasErrors"`.

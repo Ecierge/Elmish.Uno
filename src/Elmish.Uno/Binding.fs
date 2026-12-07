@@ -83,6 +83,8 @@ module Binding =
   ///   also when a child view model creates its validated bindings on the first read of its property.
   ///   Valid for <c>subModel</c>, <c>subModelOpt</c>, <c>subModelSeq</c>, <c>subModelWin</c> and <c>subModelDialog</c>
   ///   bindings, typed or not; on a binding of another kind the marker is ignored and an error is logged.
+  ///   With <c>SubModelT.seq</c> every view model of the collection counts. Its factory must return a collection,
+  ///   such as an array or a list: a lazy sequence is not read, and an error is logged.
   /// </summary>
   /// <param name="binding">The sub-model binding whose children's errors count.</param>
   let addSubModelErrors (binding: Binding<'model, 'msg, 't>) : Binding<'model, 'msg, 't> =

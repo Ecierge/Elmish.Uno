@@ -452,9 +452,24 @@ type FuncsFromSubModelSeqKeyed() =
 /// Finds the children of a sub-model binding that count in HasErrors and builds the check that tells whether the binding contributes errors to its view model.
 type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
 
-  let hasErrors (vm: 'vm) =
-    match box vm with
+  let isViewModelWithErrors (vm: obj) =
+    match vm with
     | :? System.ComponentModel.INotifyDataErrorInfo as errorInfo -> errorInfo.HasErrors
+    | _ -> false
+
+  // A child is a view model, or the collection of view models that SubModelT.seq creates
+  let hasErrors (child: 'vm) =
+    match box child with
+    | :? System.ComponentModel.INotifyDataErrorInfo as errorInfo -> errorInfo.HasErrors
+    // Arrays, lists and ObservableCollection by index: an enumerator would allocate on every read of HasErrors
+    | :? System.Collections.Generic.IReadOnlyList<obj> as vms ->
+      let count = vms.Count
+      let mutable i = 0
+      while i < count && not (isViewModelWithErrors vms[i]) do
+        i <- i + 1
+      i < count
+    // Other collections have no index. A lazy sequence is not a collection and is not read, because reading it can create view models
+    | :? System.Collections.Generic.IReadOnlyCollection<obj> as vms -> Seq.exists isViewModelWithErrors vms
     | _ -> false
 
   let anyHasErrors (vms: CollectionTarget<'vm, 'vmCollection>) () =
@@ -514,14 +529,26 @@ type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
 
 /// Gives the parent a way to hear when the HasErrors of a child view model changes outside of its own update:
 /// a static child view model creates a validated binding on the first read of its property.
-type SubModelErrorsSubscription(onChildHasErrorsChanged: unit -> unit) =
+type SubModelErrorsSubscription(loggingArgs: LoggingViewModelArgs, name: string, onChildHasErrorsChanged: unit -> unit) =
 
-  let subscribe (vm: 'vm) : 'vm =
-    match box vm with
+  let listenTo (vm: obj) =
+    match vm with
     | :? System.ComponentModel.INotifyPropertyChanged as child ->
-      child.PropertyChanged.Add (fun args -> if args.PropertyName = "HasErrors" then onChildHasErrorsChanged ())
+      child.PropertyChanged.Add (fun args ->
+        // An empty or null name means that all properties changed
+        if String.IsNullOrEmpty args.PropertyName || args.PropertyName = "HasErrors" then
+          onChildHasErrorsChanged ())
     | _ -> ()
-    vm
+
+  // A child is a view model, or the collection of view models that SubModelT.seq creates
+  let subscribe (child: 'vm) : 'vm =
+    match box child with
+    | :? System.ComponentModel.INotifyDataErrorInfo as vm -> listenTo vm
+    | :? System.Collections.Generic.IReadOnlyCollection<obj> as vms -> for vm in vms do listenTo vm
+    | :? System.Collections.IEnumerable ->
+      loggingArgs.log.LogError("[{BindingNameChain}] Binding {BindingName} is marked to count the errors of its child view models, but its factory returns a lazy sequence, which is not read. Return a collection such as an array or a list.", loggingArgs.nameChain, name)
+    | _ -> ()
+    child
 
   member _.Base<'model, 'msg, 't>(data: BaseBindingData<'model, 'msg, 't>) : BaseBindingData<'model, 'msg, 't> =
     match data with
@@ -767,7 +794,7 @@ type Initialize<'t>
           return b.AddValidation initialModel d.Validate
       | SubModelErrorsData d ->
           // Every view model that the binding creates, now and on later updates, tells the parent when its HasErrors changes
-          let bindingData = SubModelErrorsSubscription(onChildHasErrorsChanged).Recursive d.BindingData
+          let bindingData = SubModelErrorsSubscription(loggingArgs, name, onChildHasErrorsChanged).Recursive d.BindingData
           let! b = this.Recursive(initialModel, dispatch, getRootModel, getCurrentModel, bindingData)
           return { Binding = b; Counts = d.Counts } |> SubModelErrors
       | LazyData d ->
