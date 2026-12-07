@@ -192,6 +192,22 @@ type internal PairVm(model: int * int) as vm =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// A static view model that registers its rule in the constructor, for a subclass that overrides HasErrors.
+type internal RuleBaseVm(model: int) as vm =
+  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  do vm.AddEntityValidation (fun m -> if m < 0 then [ "must not be negative" ] else [])
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// A subclass whose override of HasErrors reads a field, which is not set yet while the base class is being constructed.
+type internal DerivedRuleVm(model: int) =
+  inherit RuleBaseVm(model)
+
+  let forced = ref false
+
+  override _.HasErrors = base.HasErrors || forced.Value
+
 /// <summary>
 /// A static view model whose <see cref="ViewModelBase.HasErrors"/> adds a rule on the model, so that it can be <see langword="true"/> before anything announced it.
 /// </summary>
@@ -1098,6 +1114,34 @@ module EntityValidation =
     test <@ events.NumEcTriggersFor "" = 2 @>
     test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
     test <@ events.NumPcTriggersFor "" = 0 @>
+
+
+  [<Fact>]
+  let ``when the errors are there from the start, must trigger PC on HasErrors only when they are gone`` () =
+    let vm = PairVm((2, 1))
+    let events = EventCounter vm
+
+    vm.UpdateModel (3, 1) // the same errors
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 0 @>
+
+    vm.UpdateModel (1, 2)
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  [<Fact>]
+  let ``when the constructor of a base class registers it, an override of HasErrors must not be read there`` () =
+    let vm = DerivedRuleVm 1 // the override would throw if the base class read it
+    let events = EventCounter vm
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors = false @>
+
+    vm.UpdateModel -1
+
+    test <@ vm'.HasErrors @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
 
   [<Fact>]
