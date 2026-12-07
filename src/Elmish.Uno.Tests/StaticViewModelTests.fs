@@ -528,3 +528,19 @@ module Validation =
 
     test <@ vm'.HasErrors = false @>
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  [<Fact>]
+  let ``when a binding is registered during an update, must trigger PC on HasErrors once per change`` () =
+    // Errors that the registration brings, then errors that the update removes
+    for initial, updated, expected in [ 2, 3, true; -2, 2, false ] do
+      let vm = ValidatedVm(initial)
+      vm.Positive |> ignore
+      let events = EventCounter vm
+      (vm :> INotifyPropertyChanged).PropertyChanged.Add (fun e ->
+        if e.PropertyName = "Positive" then vm.Even |> ignore) // a view reads another property when this one changes
+
+      vm.UpdateModel updated
+
+      test <@ (updated, (vm :> INotifyDataErrorInfo).HasErrors) = (updated, expected) @>
+      test <@ (updated, events.NumPcTriggersFor "HasErrors") = (updated, 1) @>

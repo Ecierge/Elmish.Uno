@@ -61,6 +61,8 @@ type internal ViewModelHelper<'model, 'msg> =
     ErrorCells: string list ref array
     /// The last value of HasErrors that PropertyChanged announced. All copies of the helper share it.
     HasErrorsAnnounced: bool ref
+    /// How many times PropertyChanged announced HasErrors. All copies of the helper share it.
+    HasErrorsAnnouncements: int ref
     PropertyChanged: Event<PropertyChangedEventHandler, PropertyChangedEventArgs>
     ErrorsChanged: DelegateEvent<EventHandler<DataErrorsChangedEventArgs>> }
 
@@ -106,6 +108,7 @@ module internal ViewModelHelper =
       ValidationErrors = validationErrors
       ErrorCells = validationErrors |> Seq.map (fun (Kvp (_, errors)) -> errors) |> Seq.toArray
       HasErrorsAnnounced = ref false
+      HasErrorsAnnouncements = ref 0
       Bindings = bindings
       PropertyChanged = Event<PropertyChangedEventHandler, PropertyChangedEventArgs>()
       ErrorsChanged = DelegateEvent<EventHandler<DataErrorsChangedEventArgs>>()
@@ -157,6 +160,7 @@ module internal ViewModelHelper =
 
   let private announceHasErrors hasErrors helper =
     helper.HasErrorsAnnounced.Value <- hasErrors
+    helper.HasErrorsAnnouncements.Value <- helper.HasErrorsAnnouncements.Value + 1
     raisePropertyChanged helper (nameof helper.HasErrors)
 
   /// Raises PropertyChanged for HasErrors when the given value differs from the last announced one.
@@ -166,10 +170,12 @@ module internal ViewModelHelper =
     if helper.HasErrorsAnnounced.Value <> hasErrors then
       announceHasErrors hasErrors helper
 
-  /// As raiseHasErrorsIfChanged, after an update of the model: it also raises when the value differs from the one before the update.
-  /// The base class cannot read an override of HasErrors in its constructor, so an override can be true although nothing announced it.
-  let raiseHasErrorsAfterUpdate hadErrors hasErrors helper =
-    if hasErrors <> hadErrors || hasErrors <> helper.HasErrorsAnnounced.Value then
+  /// As raiseHasErrorsIfChanged, after an update of the model. When the update announced nothing yet, it also raises
+  /// when the value differs from the one before the update: the base class cannot read an override of HasErrors
+  /// in its constructor, so an override can be true although nothing announced it.
+  let raiseHasErrorsAfterUpdate hadErrors announcementsBefore hasErrors helper =
+    if hasErrors <> helper.HasErrorsAnnounced.Value
+       || (helper.HasErrorsAnnouncements.Value = announcementsBefore && hasErrors <> hadErrors) then
       announceHasErrors hasErrors helper
 
   let getFunctionsForSubModelSelectedItem loggingArgs initializedBindings (name: string) =
@@ -503,10 +509,11 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
     member vm.UpdateModel(newModel: 'model) =
       // A subclass can override HasErrors, so read the property and not the helper
       let hadErrors = vm.HasErrors
+      let announcementsBefore = helper.HasErrorsAnnouncements.Value
       let eventsToRaise = ViewModelHelper.getEventsToRaise newModel helper
       helper <- { helper with Model = newModel }
       ViewModelHelper.raiseEvents eventsToRaise helper
-      ViewModelHelper.raiseHasErrorsAfterUpdate hadErrors vm.HasErrors helper
+      ViewModelHelper.raiseHasErrorsAfterUpdate hadErrors announcementsBefore vm.HasErrors helper
 
   interface INotifyPropertyChanged with
 #nowarn 3261 // Nullness warning
