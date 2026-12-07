@@ -158,9 +158,15 @@ module internal ViewModelHelper =
       | PropertyChanged name -> raisePropertyChanged helper name
       | CanExecuteChanged (name, cmd) -> raiseCanExecuteChanged (name, cmd))
 
-  let private announceHasErrors hasErrors helper =
+  /// <summary>
+  /// Records that <see cref="INotifyPropertyChanged.PropertyChanged"/> is about to announce the given value of <see cref="ViewModelHelper.HasErrors"/>.
+  /// </summary>
+  let recordHasErrorsAnnouncement hasErrors helper =
     helper.HasErrorsAnnounced.Value <- hasErrors
     helper.HasErrorsAnnouncements.Value <- helper.HasErrorsAnnouncements.Value + 1
+
+  let private announceHasErrors hasErrors helper =
+    recordHasErrorsAnnouncement hasErrors helper
     raisePropertyChanged helper (nameof helper.HasErrors)
 
   /// Raises PropertyChanged for HasErrors when the given value differs from the last announced one.
@@ -429,7 +435,11 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
     Initialize(loggingArgs, binding.Name, ViewModelHelper.getFunctionsForSubModelSelectedItem loggingArgs initializedBindings)
       .Recursive((this |> IViewModel.currentModel), dispatch, (fun () -> this |> IViewModel.currentModel :> obj), (fun () -> this |> IViewModel.currentModel), binding.Data)
 
-  member _.NotifyPropertyChanged (name: string) =
+  member vm.NotifyPropertyChanged (name: string) =
+    // A listener reads HasErrors on its own name and on the empty one, which stands for all properties.
+    // The change detection has to know the value that it reads then
+    if String.IsNullOrEmpty name || name = nameof vm.HasErrors then
+      ViewModelHelper.recordHasErrorsAnnouncement vm.HasErrors helper
     helper.PropertyChanged.Trigger(helper.GetSender (), PropertyChangedEventArgs name)
 
   member vm.Get<'T> ([<Optional; DefaultParameterValue(null: string | null); CallerMemberName>] memberName: string | null) =

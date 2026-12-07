@@ -521,6 +521,30 @@ module Validation =
 
 
   /// <summary>
+  /// A subclass can announce a change of its override with <see cref="ViewModelBase.NotifyPropertyChanged"/>.
+  /// A listener reads the value then, so the next update of the model has to compare with that value.
+  /// The empty name stands for all properties, so it announces <see cref="ViewModelBase.HasErrors"/> too.
+  /// </summary>
+  [<Theory>]
+  [<InlineData("HasErrors")>]
+  [<InlineData("")>]
+  let ``when a subclass announces HasErrors itself, must compare with the announced value after model is updated`` (name: string) =
+    let vm = OverridingVm(1)
+    vm.Forced <- true
+    vm.NotifyPropertyChanged name
+    let events = EventCounter vm
+
+    vm.UpdateModel 2
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 0 @>
+
+    vm.Forced <- false
+    vm.UpdateModel 3
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// <summary>
   /// XAML reads <see cref="INotifyDataErrorInfo.HasErrors"/> often, so a read must not allocate,
   /// neither with errors nor without them.
   /// </summary>
