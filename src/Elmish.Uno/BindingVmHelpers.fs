@@ -455,12 +455,18 @@ type ChildErrorsCheck<'model> =
     Counts: 'model -> bool
     /// Tells whether any child view model that the binding currently holds has errors.
     AnyChildHasErrors: unit -> bool
-    /// What Counts returned for the current model; the view model sets it when its model changes.
-    /// HasErrors does not call Counts: below a Lazy or AlterMsgStream layer that boxes a struct model on every read.
+    /// <summary>
+    /// What <see cref="Counts"/> returned for the current model; the view model sets it when its model changes.
+    /// <see cref="INotifyDataErrorInfo.HasErrors"/> does not call <see cref="Counts"/>:
+    /// below a <see cref="VmBinding.Lazy"/> or <see cref="VmBinding.AlterMsgStream"/> layer that boxes a struct model on every read.
+    /// </summary>
     mutable Counted: bool }
 
 
-/// Finds the children of a sub-model binding that count in HasErrors and builds the check that tells whether the binding contributes errors to its view model.
+/// <summary>
+/// Finds the children of a sub-model binding that count in <see cref="INotifyDataErrorInfo.HasErrors"/>
+/// and builds the check that tells whether the binding contributes errors to its view model.
+/// </summary>
 type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
 
   // The view models of the F# list that the binding holds, copied once into an array:
@@ -513,8 +519,10 @@ type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
       i <- i + 1
     i < length
 
+  /// <summary>
   /// Tells whether any child view model that the binding currently holds has errors.
-  /// ValueNone for a binding that creates no child view models.
+  /// <see cref="ValueNone"/> for a binding that creates no child view models.
+  /// </summary>
   member _.Children<'model, 'msg, 't>(binding: BaseVmBinding<'model, 'msg, 't>) : (unit -> bool) voption =
     match binding with
     | SubModel b -> ValueSome (fun () -> match b.GetVm () with ValueSome vm -> hasErrors vm | ValueNone -> false)
@@ -530,8 +538,10 @@ type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
     | Cmd _
     | SubModelSelectedItem _ -> ValueNone
 
-  /// The check of the binding: ValueNone when the binding has no marker for sub-model errors.
+  /// <summary>
+  /// The check of the binding: <see cref="ValueNone"/> when the binding has no marker for sub-model errors.
   /// The check reads the current children on every call, so it never needs to be rebuilt when children come and go.
+  /// </summary>
   member this.Recursive<'model, 'msg, 't>(binding: VmBinding<'model, 'msg, 't>) : ChildErrorsCheck<'model> voption =
     match binding with
     | BaseVmBinding _ -> ValueNone
@@ -563,8 +573,10 @@ type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
     | AlterMsgStream b -> this.ChildrenOf b.Binding
 
 
-/// Gives the parent a way to hear when the HasErrors of a child view model changes outside of its own update:
-/// a static child view model creates a validated binding on the first read of its property.
+/// <summary>
+/// Gives the parent a way to hear when the <see cref="INotifyDataErrorInfo.HasErrors"/> of a child view model changes
+/// outside of its own update: a static child view model creates a validated binding on the first read of its property.
+/// </summary>
 type SubModelErrorsSubscription(loggingArgs: LoggingViewModelArgs, name: string, onChildHasErrorsChanged: unit -> unit) =
 
   // Both notifications: ViewModelBase raises both, and a view model of the application's own can raise

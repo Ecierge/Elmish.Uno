@@ -49,18 +49,25 @@ module internal IViewModel =
   let currentModel (vm: #IViewModel<'model, 'msg>) = vm.CurrentModel
   let updateModel (vm: #IViewModel<'model, 'msg>, m: 'model) = vm.UpdateModel(m)
 
-/// Passes the notification of a child view model that its HasErrors changed on to the parent view model.
-/// The parent ignores it while it is constructing or updating itself, because it announces HasErrors when it is done.
+/// <summary>
+/// Passes the notification of a child view model that its <see cref="INotifyDataErrorInfo.HasErrors"/> changed on to the parent view model.
+/// The parent ignores it while it is constructing or updating itself,
+/// because it announces <see cref="INotifyDataErrorInfo.HasErrors"/> when it is done.
+/// </summary>
 type internal ChildErrorsListener(suspended: bool) =
   let mutable suspended = suspended
   let mutable onChanged : unit -> unit = ignore
 
-  /// True while the parent is constructing or updating itself.
+  /// <summary>
+  /// <see langword="true"/> while the parent is constructing or updating itself.
+  /// </summary>
   member _.Suspended
     with get () = suspended
     and set value = suspended <- value
 
-  /// What the parent does when a child tells it that its HasErrors changed.
+  /// <summary>
+  /// What the parent does when a child tells it that its <see cref="INotifyDataErrorInfo.HasErrors"/> changed.
+  /// </summary>
   member _.OnChanged
     with set (handler: unit -> unit) = onChanged <- handler
 
@@ -178,10 +185,13 @@ module internal ViewModelHelper =
     match childCheck with
     | ValueSome check ->
       check.Counted <- check.Counts helper.Model
-      { helper with ChildChecks = Array.append helper.ChildChecks [| check |] }
+      { helper with ChildChecks = [| yield! helper.ChildChecks; yield check |] }
     | ValueNone -> helper
 
-  /// Gives the helper the new model. The checks of the children evaluate their predicates here and not on every read of HasErrors.
+  /// <summary>
+  /// Gives the helper the new model.
+  /// The checks of the children evaluate their predicates here and not on every read of <see cref="ViewModelHelper.HasErrors"/>.
+  /// </summary>
   let withModel newModel helper =
     evaluateCounts newModel helper.ChildChecks
     { helper with Model = newModel }
@@ -619,9 +629,10 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   /// <summary>
   ///   Validates the model as a whole and not a single property, for example a rule across several properties.
   ///   Call it from the constructor, at most once, and put all rules into one function.
-  ///   The errors are returned by <c>GetErrors</c> for <c>null</c> and for an empty property name,
-  ///   <c>ErrorsChanged</c> is raised for the empty property name when they change, and they count in <c>HasErrors</c>.
-  ///   It does not call an override of <c>HasErrors</c>, so a subclass of the class that calls it can override the property.
+  ///   The errors are returned by <see cref="GetErrors"/> for <see langword="null"/> and for an empty property name,
+  ///   <see cref="INotifyDataErrorInfo.ErrorsChanged"/> is raised for the empty property name when they change,
+  ///   and they count in <see cref="HasErrors"/>.
+  ///   It does not call an override of <see cref="HasErrors"/>, so a subclass of the class that calls it can override the property.
   /// </summary>
   /// <param name="validate">Returns the errors associated with the given model.</param>
   member vm.AddEntityValidation (validate: 'model -> string list) : unit =
