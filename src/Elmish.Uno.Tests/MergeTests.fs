@@ -274,60 +274,60 @@ let ``starting with two TestClass instances, when merging after updating the las
 
 
 /// Generates items as pairs of an ID and a value. The IDs are distinct and in random order.
-/// There are few IDs and few values, so two lists often contain items with the same ID and sometimes with the same value.
+/// There are few IDs and few values, so two arrays often contain items with the same ID and sometimes with the same value.
 let private genItems = gen {
   let! ids = Gen.shuffle [ 0 .. 7 ]
   and! values = Gen.int32 (Range.constant 0 2) |> Gen.list (Range.constant 0 8)
-  return Seq.zip ids values |> Seq.toList
+  return Seq.zip ids values |> Seq.toArray
 }
 
 type ItemsAttribute() =
-  inherit GenAttribute<(int * int) list>()
+  inherit GenAttribute<(int * int) array>()
   override _.Generator = genItems
 
 [<Property>]
 let ``starting with random items, when merging random items, should call update with the index at which the target item is``
-    ([<Items>] list1: (int * int) list) ([<Items>] list2: (int * int) list) =
-  let observableCollection = ObservableCollection<_> list1
+    ([<Items>] array1: (int * int) array) ([<Items>] array2: (int * int) array) =
+  let observableCollection = ObservableCollection<_> array1
   let calls = ResizeArray<_> ()
   let update targetItem sourceItem index =
     let isAtIndex = index >= 0 && index < observableCollection.Count && observableCollection.[index] = targetItem
     if not isAtIndex then calls.Add ((targetItem, sourceItem, index))
 
-  merge fst fst createAsId update (observableCollection |> CollectionTarget.create) (list2 |> List.toArray)
+  merge fst fst createAsId update (observableCollection |> CollectionTarget.create) array2
 
   let misplaced = calls |> Seq.toList
   test <@ misplaced = [] @>
 
 /// Merges as the OneWaySeq binding does: an item that differs from the target item replaces it.
-let private mergeReplacing (observableCollection: ObservableCollection<int * int>) (list: (int * int) list) =
+let private mergeReplacing (observableCollection: ObservableCollection<int * int>) (array: (int * int) array) =
   let target = observableCollection |> CollectionTarget.create
   let update oldItem newItem index = if oldItem <> newItem then target.SetAt (index, newItem)
-  merge fst fst createAsId update target (list |> List.toArray)
+  merge fst fst createAsId update target array
 
 [<Property>]
 let ``starting with random items, when merging random items with changed values, should contain the merged items``
-    ([<Items>] list1: (int * int) list) ([<Items>] list2: (int * int) list) =
-  let observableCollection = ObservableCollection<_> list1
+    ([<Items>] array1: (int * int) array) ([<Items>] array2: (int * int) array) =
+  let observableCollection = ObservableCollection<_> array1
 
-  mergeReplacing observableCollection list2
+  mergeReplacing observableCollection array2
 
-  testObservableCollectionContainsDataInArray observableCollection (list2 |> List.toArray)
+  testObservableCollectionContainsDataInArray observableCollection array2
 
 [<Fact>]
 let ``starting with one item, when merging a changed item after an addition before it, should contain the merged items`` () =
   let observableCollection = ObservableCollection<_> [ 0, 0 ]
-  let list2 = [ 1, 0; 0, 1 ]
+  let array2 = [| 1, 0; 0, 1 |]
 
-  mergeReplacing observableCollection list2
+  mergeReplacing observableCollection array2
 
-  testObservableCollectionContainsDataInArray observableCollection (list2 |> List.toArray)
+  testObservableCollectionContainsDataInArray observableCollection array2
 
 [<Fact>]
 let ``starting with two items, when merging a changed item after a removal before it, should contain the merged items`` () =
   let observableCollection = ObservableCollection<_> [ 0, 0; 1, 0 ]
-  let list2 = [ 1, 1 ]
+  let array2 = [| 1, 1 |]
 
-  mergeReplacing observableCollection list2
+  mergeReplacing observableCollection array2
 
-  testObservableCollectionContainsDataInArray observableCollection (list2 |> List.toArray)
+  testObservableCollectionContainsDataInArray observableCollection array2
