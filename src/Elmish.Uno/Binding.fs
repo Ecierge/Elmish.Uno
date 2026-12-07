@@ -81,6 +81,8 @@ module Binding =
   ///   of the view model that holds the binding.
   ///   The view model raises <c>PropertyChanged</c> for <c>HasErrors</c> when the aggregate changes,
   ///   also when a child view model creates its validated bindings on the first read of its property.
+  ///   A child view model that you implement yourself is heard when it raises <c>ErrorsChanged</c>
+  ///   or <c>PropertyChanged</c> for <c>HasErrors</c>.
   ///   Valid for <c>subModel</c>, <c>subModelOpt</c>, <c>subModelSeq</c>, <c>subModelWin</c> and <c>subModelDialog</c>
   ///   bindings, typed or not; on a binding of another kind the marker is ignored and an error is logged.
   ///   With <c>SubModelT.seq</c> every view model of the collection counts. Its factory must return a collection,
