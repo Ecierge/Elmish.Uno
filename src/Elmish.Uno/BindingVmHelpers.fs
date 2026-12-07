@@ -463,6 +463,21 @@ type ChildErrorsCheck<'model> =
 /// Finds the children of a sub-model binding that count in HasErrors and builds the check that tells whether the binding contributes errors to its view model.
 type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
 
+  // The view models of the F# list that the binding holds, copied once into an array:
+  // the index of a list walks it from the head, its enumerator allocates, and a list never changes
+  let mutable copiedList : objnull = null
+  let mutable copy : obj array = Array.empty
+
+  let withConstantTimeIndex (vms: System.Collections.Generic.IReadOnlyList<obj>) : System.Collections.Generic.IReadOnlyList<obj> =
+    if obj.ReferenceEquals (vms, copiedList) then
+      copy
+    elif vms.GetType().IsGenericType && vms.GetType().GetGenericTypeDefinition() = typedefof<obj list> then
+      copy <- Seq.toArray vms
+      copiedList <- box vms
+      copy
+    else
+      vms
+
   let isViewModelWithErrors (vm: obj) =
     match vm with
     | :? System.ComponentModel.INotifyDataErrorInfo as errorInfo -> errorInfo.HasErrors
@@ -473,7 +488,8 @@ type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
     match box child with
     | :? System.ComponentModel.INotifyDataErrorInfo as errorInfo -> errorInfo.HasErrors
     // Arrays, lists and ObservableCollection by index: an enumerator would allocate on every read of HasErrors
-    | :? System.Collections.Generic.IReadOnlyList<obj> as vms ->
+    | :? System.Collections.Generic.IReadOnlyList<obj> as readOnlyList ->
+      let vms = withConstantTimeIndex readOnlyList
       let count = vms.Count
       let mutable i = 0
       while i < count && not (isViewModelWithErrors vms[i]) do
