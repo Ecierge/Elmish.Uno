@@ -325,12 +325,14 @@ type DynamicViewModel<'model, 'msg when 'model : not null and 'msg : not null>
     member _.CurrentModel : 'model = helper.Model
 
     member _.UpdateModel (newModel: 'model) : unit =
-      // The children are updated here, and the last line announces the change of HasErrors that their updates cause
+      // The children are updated here, and the end announces the change of HasErrors that their updates cause
       childErrors.Suspended <- true
       try
         let eventsToRaise = ViewModelHelper.getEventsToRaise newModel helper
         helper <- helper |> ViewModelHelper.withModel newModel
         ViewModelHelper.raiseEvents eventsToRaise helper
+        // Not suspended any more: a listener of the announcement can make a child change, and the parent must hear that
+        childErrors.Suspended <- false
         ViewModelHelper.raiseHasErrorsIfChanged helper.HasErrors helper
       finally
         childErrors.Suspended <- false
@@ -635,7 +637,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
       // A subclass can override HasErrors, so read the property and not the helper
       let hadErrors = vm.HasErrors
       let announcementsCountBefore = helper.HasErrorsAnnouncementsCount.Value
-      // The children are updated here, and the last line announces the change of HasErrors that their updates cause
+      // The children are updated here, and the end announces the change of HasErrors that their updates cause
       childErrors.Suspended <- true
       try
         // An override can read a binding named HasErrors. The end of the update announces HasErrors,
@@ -645,6 +647,8 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
           |> Seq.filter ((<>) (PropertyChanged (nameof vm.HasErrors)))
         helper <- helper |> ViewModelHelper.withModel newModel
         ViewModelHelper.raiseEvents eventsToRaise helper
+        // Not suspended any more: a listener of the announcement can make a child change, and the parent must hear that
+        childErrors.Suspended <- false
         ViewModelHelper.raiseHasErrorsAfterUpdate hadErrors announcementsCountBefore vm.HasErrors helper
       finally
         childErrors.Suspended <- false

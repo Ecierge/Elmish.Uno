@@ -243,6 +243,26 @@ type internal CollectionParentVm(args: ViewModelArgs<int, string>, createChildre
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// A static child view model that has errors while its model is odd.
+type internal OddChildVm(args: ViewModelArgs<int, string>) =
+  inherit ViewModelBase<int, string>(args)
+
+  static member ErrorsOfValue (m: int) = if m % 2 <> 0 then [ "must be even" ] else []
+
+  member vm.Value = vm.Get (Binding.OneWayT.id "Value" |> Binding.addValidation OddChildVm.ErrorsOfValue)
+
+/// A static view model with a validated binding of its own and a child whose errors count in HasErrors.
+type internal ParentWithOwnRuleVm(args: ViewModelArgs<int, string>) =
+  inherit ViewModelBase<int, string>(args)
+
+  static member ErrorsOfOwn m = if m < 0 then [ "must not be negative" ] else []
+
+  member vm.Own = vm.Get (Binding.OneWayT.id "Own" |> Binding.addValidation ParentWithOwnRuleVm.ErrorsOfOwn)
+
+  member vm.Child = vm.Get (Binding.SubModelT.req OddChildVm "Child" |> Binding.addSubModelErrors)
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
 [<AutoOpen>]
 module Helpers =
 
@@ -775,6 +795,8 @@ module Validation =
 
 module SubModelErrors =
 
+  open FSharp.Interop.Dynamic
+
   let private args model : ViewModelArgs<int, string> =
     { initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none }
 
@@ -794,7 +816,6 @@ module SubModelErrors =
 
   let private allCollections =
     ("HashSet", (fun (vms: ChildVm array) -> HashSet vms :> seq<ChildVm>)) :: indexedCollections
-
 
 
   [<Fact>]
@@ -959,6 +980,38 @@ module SubModelErrors =
 
     test <@ hasErrors parent @>
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  [<Fact>]
+  let ``when a listener of the announcement of HasErrors makes a child change, the parent must trigger PC on HasErrors again`` () =
+    let parent = ParentWithOwnRuleVm(args (-2))
+    parent.Own |> ignore
+    let child = parent.Child // the child has not registered its binding yet
+    let events = EventCounter parent
+    (parent :> INotifyPropertyChanged).PropertyChanged.Add (fun e ->
+      if e.PropertyName = "HasErrors" then child.Value |> ignore) // a view reads the child once the parent has no errors
+
+    parent.UpdateModel 1 // the errors of the parent are gone, and the child has one for an odd number
+
+    test <@ hasErrors parent @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
+
+
+  [<Fact>]
+  let ``DynamicViewModel: when a listener of the announcement of HasErrors makes a child change, it must trigger PC on HasErrors again`` () =
+    let bindings =
+      [ Binding.OneWayT.id "Own" |> Binding.addValidation ParentWithOwnRuleVm.ErrorsOfOwn |> Binding.boxT
+        Binding.SubModelT.req OddChildVm "Child" |> Binding.addSubModelErrors |> Binding.boxT ]
+    let parent = DynamicViewModel<int, string>(args (-2), bindings)
+    let child : OddChildVm = parent?Child
+    let events = EventCounter parent
+    (parent :> INotifyPropertyChanged).PropertyChanged.Add (fun e ->
+      if e.PropertyName = "HasErrors" then child.Value |> ignore)
+
+    IViewModel.updateModel (parent, 1)
+
+    test <@ hasErrors parent @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
 
 
 module EntityValidation =
