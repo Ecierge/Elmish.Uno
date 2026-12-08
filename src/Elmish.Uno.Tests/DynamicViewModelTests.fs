@@ -814,8 +814,10 @@ module TwoWayValidate =
   /// XAML reads <see cref="INotifyDataErrorInfo.HasErrors"/> often, so a read must not allocate:
   /// neither when it stops at a binding with errors, nor when it checks every binding and finds none.
   /// </summary>
-  [<Fact>]
-  let ``HasErrors must not allocate`` () =
+  [<Theory>]
+  [<InlineData(-1, true)>]
+  [<InlineData(1, false)>]
+  let ``HasErrors must not allocate`` (model: int) (expected: bool) =
     let get _ = ""
     let set _ _ = ""
     let validateNegative m = if m < 0 then ValueSome (string m) else ValueNone
@@ -824,16 +826,12 @@ module TwoWayValidate =
       [ twoWayValidate "First" get set validateNever
         twoWayValidate "Second" get set validateNegative
         twoWayValidate "Third" get set validateNever ]
-    let withErrors = TestVm(-1, bindings) :> INotifyDataErrorInfo
-    let withoutErrors = TestVm(1, bindings) :> INotifyDataErrorInfo
+    let vm = TestVm(model, bindings) :> INotifyDataErrorInfo
 
-    let allocatedWithErrors = allocatedBytes (fun () -> for _ in 1 .. 1000 do withErrors.HasErrors |> ignore)
-    let allocatedWithoutErrors = allocatedBytes (fun () -> for _ in 1 .. 1000 do withoutErrors.HasErrors |> ignore)
+    let allocated = allocatedBytes (fun () -> for _ in 1 .. 1000 do vm.HasErrors |> ignore)
 
-    test <@ withErrors.HasErrors @>
-    test <@ withoutErrors.HasErrors = false @>
-    test <@ allocatedWithErrors = 0L @>
-    test <@ allocatedWithoutErrors = 0L @>
+    test <@ vm.HasErrors = expected @>
+    test <@ allocated = 0L @>
 
 
 

@@ -552,21 +552,19 @@ module Validation =
   /// XAML reads <see cref="INotifyDataErrorInfo.HasErrors"/> often, so a read must not allocate,
   /// neither with errors nor without them.
   /// </summary>
-  [<Fact>]
-  let ``HasErrors must not allocate`` () =
-    let withErrors = ValidatedVm(-1)
-    let withoutErrors = ValidatedVm(2)
-    for vm in [ withErrors; withoutErrors ] do
-      vm.Positive |> ignore
-      vm.Even |> ignore
-    let withErrors'= withErrors :> INotifyDataErrorInfo
-    let withoutErrors' = withoutErrors :> INotifyDataErrorInfo
+  [<Theory>]
+  [<InlineData(-1, true)>]
+  [<InlineData(2, false)>]
+  let ``HasErrors must not allocate`` (model: int) (expected: bool) =
+    let vm = ValidatedVm(model)
+    vm.Positive |> ignore
+    vm.Even |> ignore
+    let vm' = vm :> INotifyDataErrorInfo
 
-    let allocatedWithErrors = allocatedBytes (fun () -> for _ in 1 .. 1000 do withErrors'.HasErrors |> ignore)
-    let allocatedWithoutErrors = allocatedBytes (fun () -> for _ in 1 .. 1000 do withoutErrors'.HasErrors |> ignore)
+    let allocated = allocatedBytes (fun () -> for _ in 1 .. 1000 do vm'.HasErrors |> ignore)
 
-    test <@ allocatedWithErrors = 0L @>
-    test <@ allocatedWithoutErrors = 0L @>
+    test <@ vm'.HasErrors = expected @>
+    test <@ allocated = 0L @>
 
 
   /// <summary>
@@ -593,17 +591,17 @@ module Validation =
   /// That registration announces <see cref="INotifyDataErrorInfo.HasErrors"/>,
   /// and the end of the update must not announce the same change again.
   /// </summary>
-  [<Fact>]
-  let ``when a binding is registered during an update, must trigger PC on HasErrors once per change`` () =
-    // Errors that the registration brings, then errors that the update removes
-    for initial, updated, expected in [ 2, 3, true; -2, 2, false ] do
-      let vm = ValidatedVm(initial)
-      vm.Positive |> ignore
-      let events = EventCounter vm
-      (vm :> INotifyPropertyChanged).PropertyChanged.Add (fun e ->
-        if e.PropertyName = "Positive" then vm.Even |> ignore) // a view reads another property when this one changes
+  [<Theory>]
+  [<InlineData(2, 3, true)>] // the registration brings errors
+  [<InlineData(-2, 2, false)>] // the update removes the errors
+  let ``when a binding is registered during an update, must trigger PC on HasErrors once per change`` (initial: int) (updated: int) (expected: bool) =
+    let vm = ValidatedVm(initial)
+    vm.Positive |> ignore
+    let events = EventCounter vm
+    (vm :> INotifyPropertyChanged).PropertyChanged.Add (fun e ->
+      if e.PropertyName = "Positive" then vm.Even |> ignore) // a view reads another property when this one changes
 
-      vm.UpdateModel updated
+    vm.UpdateModel updated
 
-      test <@ (updated, (vm :> INotifyDataErrorInfo).HasErrors) = (updated, expected) @>
-      test <@ (updated, events.NumPcTriggersFor "HasErrors") = (updated, 1) @>
+    test <@ (vm :> INotifyDataErrorInfo).HasErrors = expected @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
