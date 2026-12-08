@@ -473,16 +473,24 @@ type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
   // the index of a list walks it from the head, its enumerator allocates, and a list never changes
   let mutable copiedList : objnull = null
   let mutable copy : obj array = Array.empty
+  // The type of the collection that was last found not to be a list. It is not examined again:
+  // GetGenericTypeDefinition allocates after every garbage collection, because its cache is held weakly
+  let mutable otherType : objnull = null
 
   let withConstantTimeIndex (vms: System.Collections.Generic.IReadOnlyList<obj>) : System.Collections.Generic.IReadOnlyList<obj> =
     if obj.ReferenceEquals (vms, copiedList) then
       copy
-    elif vms.GetType().IsGenericType && vms.GetType().GetGenericTypeDefinition() = typedefof<obj list> then
-      copy <- Seq.toArray vms
-      copiedList <- box vms
-      copy
     else
-      vms
+      let vmsType = vms.GetType ()
+      if obj.ReferenceEquals (vmsType, otherType) then
+        vms
+      elif vmsType.IsGenericType && vmsType.GetGenericTypeDefinition() = typedefof<obj list> then
+        copy <- Seq.toArray vms
+        copiedList <- box vms
+        copy
+      else
+        otherType <- box vmsType
+        vms
 
   let isViewModelWithErrors (vm: obj) =
     match vm with
