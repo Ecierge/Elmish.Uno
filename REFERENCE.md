@@ -134,7 +134,7 @@ There are also variants of the two-way validating bindings for option-wrapped va
 
 #### Overriding `HasErrors`
 
-A `ViewModelBase` subclass can override `HasErrors`, and `INotifyDataErrorInfo.HasErrors` returns the override. Build it on `base.HasErrors` or compute it independently, but never read it through `INotifyDataErrorInfo` inside the override: that member calls the override again, and the call never ends. The view model raises `PropertyChanged` for `HasErrors` after an update of the model and after it registers a binding. An override that changes at any other time announces it with `NotifyPropertyChanged "HasErrors"`.
+A `ViewModelBase` subclass can override `HasErrors`, and `INotifyDataErrorInfo.HasErrors` returns the override. Build it on `base.HasErrors` or compute it independently, but never read it through `INotifyDataErrorInfo` inside the override: that member calls the override again, and the call never ends. The view model checks `HasErrors` after an update of the model and after it registers a binding, and raises `PropertyChanged` for it when it finds a change. An override that changes at any other time announces it with `NotifyPropertyChanged "HasErrors"`.
 
 ### Command bindings
 
