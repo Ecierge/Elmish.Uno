@@ -72,7 +72,7 @@ type internal ViewModelHelper<'model, 'msg> =
     /// How many times <see cref="INotifyPropertyChanged.PropertyChanged"/> announced <see cref="HasErrors"/>.
     /// All copies of the helper share it.
     /// </summary>
-    HasErrorsAnnouncementCount: int ref
+    ErrorAnnouncementsCount: int ref
     PropertyChanged: Event<PropertyChangedEventHandler, PropertyChangedEventArgs>
     ErrorsChanged: DelegateEvent<EventHandler<DataErrorsChangedEventArgs>> }
 
@@ -118,7 +118,7 @@ module internal ViewModelHelper =
       ValidationErrors = validationErrors
       ErrorCells = validationErrors |> Seq.map (fun (Kvp (_, errors)) -> errors) |> Seq.toArray
       HasErrorsAnnounced = ref false
-      HasErrorsAnnouncementCount = ref 0
+      ErrorAnnouncementsCount = ref 0
       Bindings = bindings
       PropertyChanged = Event<PropertyChangedEventHandler, PropertyChangedEventArgs>()
       ErrorsChanged = DelegateEvent<EventHandler<DataErrorsChangedEventArgs>>()
@@ -173,7 +173,7 @@ module internal ViewModelHelper =
   /// </summary>
   let recordHasErrorsAnnouncement hasErrors helper =
     helper.HasErrorsAnnounced.Value <- hasErrors
-    helper.HasErrorsAnnouncementCount.Value <- helper.HasErrorsAnnouncementCount.Value + 1
+    helper.ErrorAnnouncementsCount.Value <- helper.ErrorAnnouncementsCount.Value + 1
 
   let private announceHasErrors hasErrors helper =
     recordHasErrorsAnnouncement hasErrors helper
@@ -193,9 +193,9 @@ module internal ViewModelHelper =
   /// when the value differs from the one before the update: the base class cannot read an override of <see cref="ViewModelBase.HasErrors"/>
   /// in its constructor, so an override can be <see langword="true"/> although nothing announced it.
   /// </summary>
-  let raiseHasErrorsAfterUpdate hadErrors announcementCountBefore hasErrors helper =
+  let raiseHasErrorsAfterUpdate hadErrors announcementsCountBefore hasErrors helper =
     if hasErrors <> helper.HasErrorsAnnounced.Value
-       || (helper.HasErrorsAnnouncementCount.Value = announcementCountBefore && hasErrors <> hadErrors) then
+       || (helper.ErrorAnnouncementsCount.Value = announcementsCountBefore && hasErrors <> hadErrors) then
       announceHasErrors hasErrors helper
 
   let getFunctionsForSubModelSelectedItem loggingArgs initializedBindings (name: string) =
@@ -456,10 +456,10 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
     // The change detection has to know the value that it reads then
     let isHasErrors = name = nameof vm.HasErrors
     if isHasErrors || String.IsNullOrEmpty name then
-      let announcementCountBefore = helper.HasErrorsAnnouncementCount.Value
+      let announcementsCountBefore = helper.ErrorAnnouncementsCount.Value
       // An override can register a binding on this read, and the registration announces the value
       let hasErrors = vm.HasErrors
-      if not isHasErrors || helper.HasErrorsAnnouncementCount.Value = announcementCountBefore then
+      if not isHasErrors || helper.ErrorAnnouncementsCount.Value = announcementsCountBefore then
         ViewModelHelper.recordHasErrorsAnnouncement hasErrors helper
         trigger ()
     else
@@ -549,7 +549,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
     member vm.UpdateModel(newModel: 'model) =
       // A subclass can override HasErrors, so read the property and not the helper
       let hadErrors = vm.HasErrors
-      let announcementCountBefore = helper.HasErrorsAnnouncementCount.Value
+      let announcementsCountBefore = helper.ErrorAnnouncementsCount.Value
       // An override can read a binding named HasErrors. The end of the update announces HasErrors,
       // so the notification of that binding is left out
       let eventsToRaise =
@@ -557,7 +557,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
         |> Seq.filter ((<>) (PropertyChanged (nameof vm.HasErrors)))
       helper <- { helper with Model = newModel }
       ViewModelHelper.raiseEvents eventsToRaise helper
-      ViewModelHelper.raiseHasErrorsAfterUpdate hadErrors announcementCountBefore vm.HasErrors helper
+      ViewModelHelper.raiseHasErrorsAfterUpdate hadErrors announcementsCountBefore vm.HasErrors helper
 
   interface INotifyPropertyChanged with
 #nowarn 3261 // Nullness warning
