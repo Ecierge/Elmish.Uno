@@ -161,7 +161,7 @@ type internal CallerNamedVm(model: int, dispatch: int -> unit) =
 module CallerMemberName =
 
 
-  /// <summary>The getter passes no name, so its binding has the name of the property.</summary>
+  /// The getter passes no name, so its binding has the name of the property.
   [<Property>]
   let ``when Get is called without a name, must bind the name of the calling property`` (m1: int) (m2: int) =
     let vm = CallerNamedVm(m1, ignore)
@@ -176,7 +176,7 @@ module CallerMemberName =
     test <@ changed |> Seq.contains (nameof vm.Number) @>
 
 
-  /// <summary>The setter passes no name either.</summary>
+  /// The setter passes no name either.
   [<Property>]
   let ``when Set is called without a name, must dispatch the value`` (m: int) (value: int) =
     let dispatched = ResizeArray<int>()
