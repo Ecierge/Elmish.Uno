@@ -84,6 +84,90 @@ module TestVm =
     let GetPropertyName<'model, 'msg, 'B1 when 'model : not null and 'msg : not null> =
         TestVm<'model, 'msg, 'B1>.GetPropertyName
 
+/// Counts the events of a view model by property name.
+type internal EventCounter(vm: obj) =
+  let pcTriggers = ConcurrentDictionary<string, int>()
+  let ecTriggers = ConcurrentDictionary<string, int>()
+
+  do
+    (vm :?> INotifyPropertyChanged).PropertyChanged.Add (fun e ->
+      pcTriggers.AddOrUpdate(e.PropertyName |> nonNull, 1, (fun _ count -> count + 1)) |> ignore
+    )
+
+    (vm :?> INotifyDataErrorInfo).ErrorsChanged.Add (fun e ->
+      ecTriggers.AddOrUpdate(e.PropertyName |> nonNull, 1, (fun _ count -> count + 1)) |> ignore
+    )
+
+  member _.NumPcTriggersFor propName =
+    pcTriggers.TryGetValue propName |> snd
+
+  member _.NumEcTriggersFor propName =
+    ecTriggers.TryGetValue propName |> snd
+
+/// A static view model with two validated bindings, each read through its own property as an application view model does.
+type internal ValidatedVm(model: int) =
+  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  static member ErrorsOfPositive m = if m <= 0 then [ "must be positive" ] else []
+  static member ErrorsOfEven m = if m % 2 <> 0 then [ "must be even" ] else []
+
+  member vm.Positive = vm.Get (Binding.OneWayT.id "Positive" |> Binding.addValidation ValidatedVm.ErrorsOfPositive)
+  member vm.Even = vm.Get (Binding.OneWayT.id "Even" |> Binding.addValidation ValidatedVm.ErrorsOfEven)
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// A static view model whose binding factory reads the property that it creates the binding for, once.
+type internal ReentrantVm(model: int) =
+  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  let mutable reentered = false
+
+  member vm.Positive : int =
+    vm.Get("Positive") (fun name ->
+      if not reentered then
+        reentered <- true
+        vm.Positive |> ignore
+      Binding.OneWayT.id name |> Binding.addValidation ValidatedVm.ErrorsOfPositive)
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// <summary>
+/// A static view model that overrides <see cref="ViewModelBase.HasErrors"/> to add a condition that the model does not hold.
+/// </summary>
+type internal OverridingVm(model: int) =
+  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  member val Forced = false with get, set
+
+  override vm.HasErrors = base.HasErrors || vm.Forced
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// <summary>
+/// A static view model whose <see cref="ViewModelBase.HasErrors"/> adds a rule on the model, so that it can be <see langword="true"/> before anything announced it.
+/// </summary>
+type internal RuleOverridingVm(model: int) =
+  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  override vm.HasErrors = base.HasErrors || (vm :> IViewModel<int, string>).CurrentModel < 0
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// <summary>
+/// A static view model whose override of <see cref="ViewModelBase.HasErrors"/> reads a validated binding of the same name,
+/// and that can switch its rule off.
+/// </summary>
+type internal BoundOverridingVm(model: int) =
+  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  member val Enabled = true with get, set
+
+  override vm.HasErrors =
+    vm.Get("HasErrors") (Binding.OneWayT.id >> Binding.mapModel (fun m -> m < 0) >> Binding.addValidation ValidatedVm.ErrorsOfPositive)
+    && vm.Enabled
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
 [<AutoOpen>]
 module Helpers =
 
@@ -343,3 +427,272 @@ module OneWayLazy =
     vm.UpdateModel m2
 
     test <@ vm.NumPcTriggersFor TestVm.GetPropertyName = if not eq then 1 else 0 @>
+
+module Validation =
+
+  /// <summary>
+  /// A <see cref="ViewModelBase"/> registers a binding on the first read of its property. A listener has seen no errors
+  /// until then, so the registration must announce them.
+  /// </summary>
+  [<Fact>]
+  let ``when a validated binding that has errors is first retrieved, must trigger EC for it and PC on HasErrors once`` () =
+    let vm = ValidatedVm(-1)
+    let events = EventCounter vm
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors = false @> // nothing is registered yet
+
+    let _ = vm.Positive
+
+    test <@ vm'.HasErrors @>
+    test <@ events.NumEcTriggersFor "Positive" = 1 @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// A binding without errors changes nothing that a listener can see, so its registration is silent.
+  [<Fact>]
+  let ``when a validated binding that has no errors is first retrieved, must trigger neither EC nor PC on HasErrors`` () =
+    let vm = ValidatedVm(2)
+    let events = EventCounter vm
+
+    let _ = vm.Positive
+
+    test <@ (vm :> INotifyDataErrorInfo).HasErrors = false @>
+    test <@ events.NumEcTriggersFor "Positive" = 0 @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 0 @>
+
+
+  /// <summary>
+  /// Every property has errors of its own, but <see cref="INotifyDataErrorInfo.HasErrors"/> is one value
+  /// for the whole view model, and the second binding with errors does not change it.
+  /// </summary>
+  [<Fact>]
+  let ``when a second validated binding that has errors is retrieved, must trigger EC for it but PC on HasErrors only once`` () =
+    let vm = ValidatedVm(-1)
+    let events = EventCounter vm
+
+    let _ = vm.Positive
+    let _ = vm.Even
+
+    test <@ events.NumEcTriggersFor "Positive" = 1 @>
+    test <@ events.NumEcTriggersFor "Even" = 1 @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// A view reads a property many times, and only the first read registers its binding.
+  [<Fact>]
+  let ``when a registered binding is retrieved again, must trigger nothing`` () =
+    let vm = ValidatedVm(-1)
+    let _ = vm.Positive
+    let events = EventCounter vm
+
+    let _ = vm.Positive
+
+    test <@ events.NumEcTriggersFor "Positive" = 0 @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 0 @>
+
+
+  /// <summary>
+  /// An update can leave <see cref="INotifyDataErrorInfo.HasErrors"/> as it was. Only a change of the value is announced.
+  /// </summary>
+  [<Fact>]
+  let ``when model is updated, must trigger PC on HasErrors once per change of its value`` () =
+    let vm = ValidatedVm(2)
+    let _ = vm.Positive
+    let _ = vm.Even
+    let events = EventCounter vm
+    let vm' = vm :> INotifyDataErrorInfo
+
+    vm.UpdateModel (-2) // Positive gets errors
+
+    test <@ vm'.HasErrors @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+    vm.UpdateModel (-4) // still has the same errors
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+    vm.UpdateModel 2 // errors gone
+
+    test <@ vm'.HasErrors = false @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
+
+
+  /// <summary>
+  /// XAML reads <see cref="INotifyDataErrorInfo.HasErrors"/> and not the virtual property of the class,
+  /// so the interface member has to call the override.
+  /// </summary>
+  [<Fact>]
+  let ``when HasErrors is overridden, INotifyDataErrorInfo.HasErrors must return the overriding value`` () =
+    let vm = OverridingVm(1)
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors = false @>
+
+    vm.Forced <- true
+
+    test <@ vm'.HasErrors @>
+    test <@ vm'.HasErrors = vm.HasErrors @>
+
+
+  /// <summary>
+  /// The view model cannot see when the value of an override changes by itself,
+  /// so it reads <see cref="ViewModelBase.HasErrors"/> again after each update of the model.
+  /// </summary>
+  [<Fact>]
+  let ``when the overriding value of HasErrors changes, must trigger PC on HasErrors once after model is updated`` () =
+    let vm = OverridingVm(1)
+    let events = EventCounter vm
+
+    vm.Forced <- true
+    vm.UpdateModel 2
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+    vm.UpdateModel 3
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// <summary>
+  /// A subclass can announce a change of its override with <see cref="ViewModelBase.NotifyPropertyChanged"/>.
+  /// A listener reads the value then, so the next update of the model has to compare with that value.
+  /// The empty name stands for all properties, so it announces <see cref="ViewModelBase.HasErrors"/> too.
+  /// </summary>
+  [<Theory>]
+  [<InlineData("HasErrors")>]
+  [<InlineData("")>]
+  let ``when a subclass announces HasErrors itself, must compare with the announced value after model is updated`` (name: string) =
+    let vm = OverridingVm(1)
+    vm.Forced <- true
+    vm.NotifyPropertyChanged name
+    let events = EventCounter vm
+
+    vm.UpdateModel 2
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 0 @>
+
+    vm.Forced <- false
+    vm.UpdateModel 3
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// The call reads the value, and the first read registers the binding of the override, which announces the value already.
+  [<Fact>]
+  let ``when announcing HasErrors registers the binding that the override reads, must trigger PC on HasErrors once`` () =
+    let vm = BoundOverridingVm(-1)
+    let events = EventCounter vm
+
+    vm.NotifyPropertyChanged "HasErrors"
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// <summary>
+  /// XAML reads <see cref="INotifyDataErrorInfo.HasErrors"/> often, so a read must not allocate,
+  /// neither with errors nor without them.
+  /// </summary>
+  [<Theory>]
+  [<InlineData(-1, true)>]
+  [<InlineData(2, false)>]
+  let ``HasErrors must not allocate`` (model: int) (expected: bool) =
+    let vm = ValidatedVm(model)
+    vm.Positive |> ignore
+    vm.Even |> ignore
+    let vm' = vm :> INotifyDataErrorInfo
+
+    let allocated = allocatedBytes (fun () -> for _ in 1 .. 1000 do vm'.HasErrors |> ignore)
+
+    test <@ vm'.HasErrors = expected @>
+    test <@ allocated = 0L @>
+
+
+  /// <summary>
+  /// The constructor of the base class cannot call the override, so it records <see langword="false"/>
+  /// although a listener reads <see langword="true"/>. An update therefore also compares with the value
+  /// that the override had before the update.
+  /// </summary>
+  [<Fact>]
+  let ``when the overriding value of HasErrors is true from the start and an update makes it false, must trigger PC on HasErrors once`` () =
+    let vm = RuleOverridingVm(-1)
+    let events = EventCounter vm
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors @>
+
+    vm.UpdateModel 1
+
+    test <@ vm'.HasErrors = false @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// <summary>
+  /// A view can read a property for the first time while it handles a change that an update raises.
+  /// That registration announces <see cref="INotifyDataErrorInfo.HasErrors"/>,
+  /// and the end of the update must not announce the same change again.
+  /// </summary>
+  [<Theory>]
+  [<InlineData(2, 3, true)>] // the registration brings errors
+  [<InlineData(-2, 2, false)>] // the update removes the errors
+  let ``when a binding is registered during an update, must trigger PC on HasErrors once per change`` (initial: int) (updated: int) (expected: bool) =
+    let vm = ValidatedVm(initial)
+    vm.Positive |> ignore
+    let events = EventCounter vm
+    (vm :> INotifyPropertyChanged).PropertyChanged.Add (fun e ->
+      if e.PropertyName = "Positive" then vm.Even |> ignore) // a view reads another property when this one changes
+
+    vm.UpdateModel updated
+
+    test <@ (vm :> INotifyDataErrorInfo).HasErrors = expected @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// <summary>
+  /// A binding factory can read the property that it creates the binding for, and the nested read registers it.
+  /// <see cref="INotifyDataErrorInfo.HasErrors"/> must not keep the errors of a second registration of that binding.
+  /// </summary>
+  [<Fact>]
+  let ``when a binding factory reads its own property, HasErrors must follow GetErrors`` () =
+    let vm = ReentrantVm(-1)
+    let vm' = vm :> INotifyDataErrorInfo
+    vm.Positive |> ignore
+
+    test <@ vm'.HasErrors @>
+
+    vm.UpdateModel 1
+
+    test <@ vm'.GetErrors "Positive" |> Seq.cast<obj> |> Seq.isEmpty @>
+    test <@ vm'.HasErrors = false @>
+
+
+  /// An update announces every binding, so the one that the override reads announces its value already.
+  [<Fact>]
+  let ``when the override reads a binding named HasErrors, must trigger PC on HasErrors once per change`` () =
+    let vm = BoundOverridingVm(1)
+    let vm' = vm :> INotifyDataErrorInfo
+    vm'.HasErrors |> ignore // registers the binding
+    let events = EventCounter vm
+
+    vm.UpdateModel (-1)
+
+    test <@ vm'.HasErrors @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// <summary>
+  /// A handler of an earlier event can change what the override returns, so only the value at the end of an update
+  /// tells whether <see cref="INotifyDataErrorInfo.HasErrors"/> changed.
+  /// </summary>
+  [<Fact>]
+  let ``when a handler changes the overriding value of HasErrors back during an update, must not trigger PC on HasErrors`` () =
+    let vm = BoundOverridingVm(1)
+    let vm' = vm :> INotifyDataErrorInfo
+    vm'.HasErrors |> ignore // registers the binding
+    let events = EventCounter vm
+    vm'.ErrorsChanged.Add (fun _ -> vm.Enabled <- false) // the update raises ErrorsChanged before PropertyChanged
+
+    vm.UpdateModel (-1)
+
+    test <@ vm'.HasErrors = false @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 0 @>

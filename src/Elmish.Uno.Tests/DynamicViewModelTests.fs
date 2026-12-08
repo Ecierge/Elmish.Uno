@@ -810,6 +810,30 @@ module TwoWayValidate =
     }
 
 
+  /// <summary>
+  /// XAML reads <see cref="INotifyDataErrorInfo.HasErrors"/> often, so a read must not allocate:
+  /// neither when it stops at a binding with errors, nor when it checks every binding and finds none.
+  /// </summary>
+  [<Theory>]
+  [<InlineData(-1, true)>]
+  [<InlineData(1, false)>]
+  let ``HasErrors must not allocate`` (model: int) (expected: bool) =
+    let get _ = ""
+    let set _ _ = ""
+    let validateNegative m = if m < 0 then ValueSome (string m) else ValueNone
+    let validateNever _ = ValueNone
+    let bindings =
+      [ twoWayValidate "First" get set validateNever
+        twoWayValidate "Second" get set validateNegative
+        twoWayValidate "Third" get set validateNever ]
+    let vm = TestVm(model, bindings) :> INotifyDataErrorInfo
+
+    let allocated = allocatedBytes (fun () -> for _ in 1 .. 1000 do vm.HasErrors |> ignore)
+
+    test <@ vm.HasErrors = expected @>
+    test <@ allocated = 0L @>
+
+
 
 module Cmd =
 
