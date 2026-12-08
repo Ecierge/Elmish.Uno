@@ -7,6 +7,7 @@ open System.Collections.Specialized
 open System.ComponentModel
 open System.Windows.Input
 
+open Xunit
 open Hedgehog
 open Hedgehog.FSharp
 open Hedgehog.Xunit
@@ -142,6 +143,49 @@ module Helpers =
       (get: 'model -> 'id voption)
       (set: 'id voption -> 'model -> 'msg) =
     Binding.subModelSelectedItem (subModelSeqBindingName, get, set) name
+
+
+/// <summary>
+/// A static view model whose property leaves the name of its binding to the compiler,
+/// as <see cref="System.Runtime.CompilerServices.CallerMemberNameAttribute"/> does it.
+/// </summary>
+type internal CallerNamedVm(model: int, dispatch: int -> unit) =
+  inherit ViewModelBase<int, int>({ initialModel = model; dispatch = dispatch; loggingArgs = LoggingViewModelArgs.none })
+
+  member vm.Number
+    with get () : int = vm.Get() Binding.TwoWayT.id<int>
+    and set (value: int) = vm.Set(value) Binding.TwoWayT.id<int>
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+
+module CallerMemberName =
+
+
+  /// The getter passes no name, so its binding has the name of the property.
+  [<Property>]
+  let ``when Get is called without a name, must bind the name of the calling property`` (m1: int) (m2: int) =
+    let vm = CallerNamedVm(m1, ignore)
+    let changed = ResizeArray<string>()
+    (vm :> INotifyPropertyChanged).PropertyChanged.Add (fun e -> changed.Add (nonNull e.PropertyName))
+
+    test <@ vm.Number = m1 @>
+
+    vm.UpdateModel m2
+
+    test <@ vm.Number = m2 @>
+    Assert.Equal<string> ([ nameof vm.Number ], changed)
+
+
+  /// The setter passes no name either.
+  [<Property>]
+  let ``when Set is called without a name, must dispatch the value`` (m: int) (value: int) =
+    let dispatched = ResizeArray<int>()
+    let vm = CallerNamedVm(m, dispatched.Add)
+
+    vm.Number <- value
+
+    Assert.Equal<int> ([ value ], dispatched)
 
 
 module OneWay =
