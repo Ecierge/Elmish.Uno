@@ -7,6 +7,7 @@ open System.Collections.Specialized
 open System.ComponentModel
 open System.Windows.Input
 
+open Xunit
 open Hedgehog
 open Hedgehog.FSharp
 open Hedgehog.Xunit
@@ -165,15 +166,15 @@ module CallerMemberName =
   [<Property>]
   let ``when Get is called without a name, must bind the name of the calling property`` (m1: int) (m2: int) =
     let vm = CallerNamedVm(m1, ignore)
-    let changed = ResizeArray<string | null>()
-    (vm :> INotifyPropertyChanged).PropertyChanged.Add (fun e -> changed.Add e.PropertyName)
+    let changed = ResizeArray<string>()
+    (vm :> INotifyPropertyChanged).PropertyChanged.Add (fun e -> changed.Add (nonNull e.PropertyName))
 
     test <@ vm.Number = m1 @>
 
     vm.UpdateModel m2
 
     test <@ vm.Number = m2 @>
-    test <@ changed |> Seq.contains (nameof vm.Number) @>
+    Assert.Equal<string> ([ nameof vm.Number ], changed)
 
 
   /// The setter passes no name either.
@@ -184,7 +185,7 @@ module CallerMemberName =
 
     vm.Number <- value
 
-    test <@ List.ofSeq dispatched = [ value ] @>
+    Assert.Equal<int> ([ value ], dispatched)
 
 
 module OneWay =
