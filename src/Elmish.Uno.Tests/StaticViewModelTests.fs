@@ -116,6 +116,21 @@ type internal ValidatedVm(model: int) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// A static view model whose binding factory reads the property that it creates the binding for, once.
+type internal ReentrantVm(model: int) =
+  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  let mutable reentered = false
+
+  member vm.Positive : int =
+    vm.Get("Positive") (fun name ->
+      if not reentered then
+        reentered <- true
+        vm.Positive |> ignore
+      Binding.OneWayT.id name |> Binding.addValidation ValidatedVm.ErrorsOfPositive)
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
 /// <summary>
 /// A static view model that overrides <see cref="ViewModelBase.HasErrors"/> to add a condition that the model does not hold.
 /// </summary>
@@ -605,3 +620,21 @@ module Validation =
 
     test <@ (vm :> INotifyDataErrorInfo).HasErrors = expected @>
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// <summary>
+  /// A binding factory can read the property that it creates the binding for, and the nested read registers it.
+  /// <see cref="INotifyDataErrorInfo.HasErrors"/> must not keep the errors of a second registration of that binding.
+  /// </summary>
+  [<Fact>]
+  let ``when a binding factory reads its own property, HasErrors must follow GetErrors`` () =
+    let vm = ReentrantVm(-1)
+    let vm' = vm :> INotifyDataErrorInfo
+    vm.Positive |> ignore
+
+    test <@ vm'.HasErrors @>
+
+    vm.UpdateModel 1
+
+    test <@ vm'.GetErrors "Positive" |> Seq.cast<obj> |> Seq.isEmpty @>
+    test <@ vm'.HasErrors = false @>

@@ -468,14 +468,21 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
             | false, _ ->
               let binding = binding name
               let! vmBinding = binding |> initializeBinding helper.Bindings
-              let errors = FirstValidationErrors().Recursive(vmBinding)
-              helper <- helper |> ViewModelHelper.withBinding name (vmBinding |> MapOutputType.boxVm) errors
-              // A binding that has no errors has nothing to announce; one that has errors is new to the listeners
-              match errors with
-              | ValueSome errors when not errors.Value.IsEmpty -> ViewModelHelper.raiseEvents [ErrorsChanged name] helper
-              | _ -> ()
-              ViewModelHelper.raiseHasErrorsIfChanged vm.HasErrors helper
-              return vmBinding
+              // The factory, or a function that the initialization calls, can read the property that is being
+              // registered, and that read registers the binding. A second registration would leave the error cell
+              // of the first one behind, so the registered binding is used
+              match helper.Bindings.TryGetValue name with
+              | true, registered ->
+                return registered |> MapOutputType.unboxVm
+              | false, _ ->
+                let errors = FirstValidationErrors().Recursive(vmBinding)
+                helper <- helper |> ViewModelHelper.withBinding name (vmBinding |> MapOutputType.boxVm) errors
+                // A binding that has no errors has nothing to announce; one that has errors is new to the listeners
+                match errors with
+                | ValueSome errors when not errors.Value.IsEmpty -> ViewModelHelper.raiseEvents [ErrorsChanged name] helper
+                | _ -> ()
+                ViewModelHelper.raiseHasErrorsIfChanged vm.HasErrors helper
+                return vmBinding
           }
           return Get(nameChain).Recursive(helper.Model, vmBinding)
         }
