@@ -459,6 +459,9 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
       let announcementsCountBefore = helper.HasErrorsAnnouncementsCount.Value
       // An override can register a binding on this read, and the registration announces the value
       let hasErrors = vm.HasErrors
+      // A moved counter means that the read raised PropertyChanged for HasErrors already, so a notification of
+      // that name would repeat it. The empty name is raised anyway: it stands for all properties, and the read
+      // raised only HasErrors
       if not isHasErrors || helper.HasErrorsAnnouncementsCount.Value = announcementsCountBefore then
         ViewModelHelper.recordHasErrorsAnnouncement hasErrors helper
         trigger ()
