@@ -163,7 +163,7 @@ module internal ViewModelHelper =
       helper.ErrorsChanged.Trigger([| helper.GetSender (); box <| DataErrorsChangedEventArgs name |])
 
     eventsToRaise
-    |> List.iter (function
+    |> Seq.iter (function
       | ErrorsChanged name -> raiseErrorsChanged name
       | PropertyChanged name -> raisePropertyChanged helper name
       | CanExecuteChanged (name, cmd) -> raiseCanExecuteChanged (name, cmd))
@@ -554,7 +554,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
       // so the notification of that binding is left out
       let eventsToRaise =
         ViewModelHelper.getEventsToRaise newModel helper
-        |> List.filter ((<>) (PropertyChanged (nameof vm.HasErrors)))
+        |> Seq.filter ((<>) (PropertyChanged (nameof vm.HasErrors)))
       helper <- { helper with Model = newModel }
       ViewModelHelper.raiseEvents eventsToRaise helper
       ViewModelHelper.raiseHasErrorsAfterUpdate hadErrors announcementCountBefore vm.HasErrors helper
