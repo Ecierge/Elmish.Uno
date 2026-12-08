@@ -144,6 +144,49 @@ module Helpers =
     Binding.subModelSelectedItem (subModelSeqBindingName, get, set) name
 
 
+/// <summary>
+/// A static view model whose property leaves the name of its binding to the compiler,
+/// as <see cref="System.Runtime.CompilerServices.CallerMemberNameAttribute"/> does it.
+/// </summary>
+type internal CallerNamedVm(model: int, dispatch: int -> unit) =
+  inherit ViewModelBase<int, int>({ initialModel = model; dispatch = dispatch; loggingArgs = LoggingViewModelArgs.none })
+
+  member vm.Number
+    with get () : int = vm.Get() Binding.TwoWayT.id<int>
+    and set (value: int) = vm.Set(value) Binding.TwoWayT.id<int>
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+
+module CallerMemberName =
+
+
+  /// <summary>The getter passes no name, so its binding has the name of the property.</summary>
+  [<Property>]
+  let ``when Get is called without a name, must bind the name of the calling property`` (m1: int) (m2: int) =
+    let vm = CallerNamedVm(m1, ignore)
+    let changed = ResizeArray<string | null>()
+    (vm :> INotifyPropertyChanged).PropertyChanged.Add (fun e -> changed.Add e.PropertyName)
+
+    test <@ vm.Number = m1 @>
+
+    vm.UpdateModel m2
+
+    test <@ vm.Number = m2 @>
+    test <@ changed |> Seq.contains (nameof vm.Number) @>
+
+
+  /// <summary>The setter passes no name either.</summary>
+  [<Property>]
+  let ``when Set is called without a name, must dispatch the value`` (m: int) (value: int) =
+    let dispatched = ResizeArray<int>()
+    let vm = CallerNamedVm(m, dispatched.Add)
+
+    vm.Number <- value
+
+    test <@ List.ofSeq dispatched = [ value ] @>
+
+
 module OneWay =
 
 

@@ -386,7 +386,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   member _.NotifyPropertyChanged (name: string) =
     helper.PropertyChanged.Trigger(helper.GetSender (), PropertyChangedEventArgs name)
 
-  member vm.Get<'T> ([<Optional; CallerMemberName>] memberName: string | null) =
+  member vm.Get<'T> ([<Optional; DefaultParameterValue(null: string | null); CallerMemberName>] memberName: string | null) =
     fun (binding: string -> Binding<'model, 'msg, 'T>) ->
       let result =
         voption {
@@ -435,7 +435,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   member vm.Get<'T> (binding: Binding<'model, 'msg, 'T>) =
     vm.Get<'T>(binding.Name) (fun _ -> binding)
 
-  member _.Set<'T> (value: 'T, [<Optional; CallerMemberName>] memberName: string | null) =
+  member _.Set<'T> (value: 'T, [<Optional; DefaultParameterValue(null: string | null); CallerMemberName>] memberName: string | null) =
     fun (binding: string -> Binding<'model, 'msg, 'T>) ->
       try
         let success =
