@@ -578,6 +578,17 @@ module Validation =
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
 
+  /// The call reads the value, and the first read registers the binding of the override, which announces the value already.
+  [<Fact>]
+  let ``when announcing HasErrors registers the binding that the override reads, must trigger PC on HasErrors once`` () =
+    let vm = BoundOverridingVm(-1)
+    let events = EventCounter vm
+
+    vm.NotifyPropertyChanged "HasErrors"
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
   /// <summary>
   /// XAML reads <see cref="INotifyDataErrorInfo.HasErrors"/> often, so a read must not allocate,
   /// neither with errors nor without them.

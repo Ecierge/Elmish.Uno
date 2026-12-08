@@ -450,11 +450,20 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
       .Recursive((this |> IViewModel.currentModel), dispatch, (fun () -> this |> IViewModel.currentModel :> obj), (fun () -> this |> IViewModel.currentModel), binding.Data)
 
   member vm.NotifyPropertyChanged (name: string) =
+    let trigger () =
+      helper.PropertyChanged.Trigger(helper.GetSender (), PropertyChangedEventArgs name)
     // A listener reads HasErrors on its own name and on the empty one, which stands for all properties.
     // The change detection has to know the value that it reads then
-    if String.IsNullOrEmpty name || name = nameof vm.HasErrors then
-      ViewModelHelper.recordHasErrorsAnnouncement vm.HasErrors helper
-    helper.PropertyChanged.Trigger(helper.GetSender (), PropertyChangedEventArgs name)
+    let isHasErrors = name = nameof vm.HasErrors
+    if isHasErrors || String.IsNullOrEmpty name then
+      let announcementCountBefore = helper.HasErrorsAnnouncementCount.Value
+      // An override can register a binding on this read, and the registration announces the value
+      let hasErrors = vm.HasErrors
+      if not isHasErrors || helper.HasErrorsAnnouncementCount.Value = announcementCountBefore then
+        ViewModelHelper.recordHasErrorsAnnouncement hasErrors helper
+        trigger ()
+    else
+      trigger ()
 
   member vm.Get<'T> ([<Optional; DefaultParameterValue(null: string | null); CallerMemberName>] memberName: string | null) =
     fun (binding: string -> Binding<'model, 'msg, 'T>) ->
