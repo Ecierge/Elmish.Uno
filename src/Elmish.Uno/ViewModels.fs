@@ -72,7 +72,7 @@ type internal ViewModelHelper<'model, 'msg> =
     /// How many times <see cref="INotifyPropertyChanged.PropertyChanged"/> announced <see cref="HasErrors"/>.
     /// All copies of the helper share it.
     /// </summary>
-    ErrorAnnouncementsCount: int ref
+    HasErrorsAnnouncementsCount: int ref
     PropertyChanged: Event<PropertyChangedEventHandler, PropertyChangedEventArgs>
     ErrorsChanged: DelegateEvent<EventHandler<DataErrorsChangedEventArgs>> }
 
@@ -118,7 +118,7 @@ module internal ViewModelHelper =
       ValidationErrors = validationErrors
       ErrorCells = validationErrors |> Seq.map (fun (Kvp (_, errors)) -> errors) |> Seq.toArray
       HasErrorsAnnounced = ref false
-      ErrorAnnouncementsCount = ref 0
+      HasErrorsAnnouncementsCount = ref 0
       Bindings = bindings
       PropertyChanged = Event<PropertyChangedEventHandler, PropertyChangedEventArgs>()
       ErrorsChanged = DelegateEvent<EventHandler<DataErrorsChangedEventArgs>>()
@@ -173,7 +173,7 @@ module internal ViewModelHelper =
   /// </summary>
   let recordHasErrorsAnnouncement hasErrors helper =
     helper.HasErrorsAnnounced.Value <- hasErrors
-    helper.ErrorAnnouncementsCount.Value <- helper.ErrorAnnouncementsCount.Value + 1
+    helper.HasErrorsAnnouncementsCount.Value <- helper.HasErrorsAnnouncementsCount.Value + 1
 
   let private announceHasErrors hasErrors helper =
     recordHasErrorsAnnouncement hasErrors helper
@@ -195,7 +195,7 @@ module internal ViewModelHelper =
   /// </summary>
   let raiseHasErrorsAfterUpdate hadErrors announcementsCountBefore hasErrors helper =
     if hasErrors <> helper.HasErrorsAnnounced.Value
-       || (helper.ErrorAnnouncementsCount.Value = announcementsCountBefore && hasErrors <> hadErrors) then
+       || (helper.HasErrorsAnnouncementsCount.Value = announcementsCountBefore && hasErrors <> hadErrors) then
       announceHasErrors hasErrors helper
 
   let getFunctionsForSubModelSelectedItem loggingArgs initializedBindings (name: string) =
@@ -456,10 +456,10 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
     // The change detection has to know the value that it reads then
     let isHasErrors = name = nameof vm.HasErrors
     if isHasErrors || String.IsNullOrEmpty name then
-      let announcementsCountBefore = helper.ErrorAnnouncementsCount.Value
+      let announcementsCountBefore = helper.HasErrorsAnnouncementsCount.Value
       // An override can register a binding on this read, and the registration announces the value
       let hasErrors = vm.HasErrors
-      if not isHasErrors || helper.ErrorAnnouncementsCount.Value = announcementsCountBefore then
+      if not isHasErrors || helper.HasErrorsAnnouncementsCount.Value = announcementsCountBefore then
         ViewModelHelper.recordHasErrorsAnnouncement hasErrors helper
         trigger ()
     else
@@ -549,7 +549,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
     member vm.UpdateModel(newModel: 'model) =
       // A subclass can override HasErrors, so read the property and not the helper
       let hadErrors = vm.HasErrors
-      let announcementsCountBefore = helper.ErrorAnnouncementsCount.Value
+      let announcementsCountBefore = helper.HasErrorsAnnouncementsCount.Value
       // An override can read a binding named HasErrors. The end of the update announces HasErrors,
       // so the notification of that binding is left out
       let eventsToRaise =
