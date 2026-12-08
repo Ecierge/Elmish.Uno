@@ -153,6 +153,16 @@ type internal RuleOverridingVm(model: int) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// <summary>
+/// A static view model whose override of <see cref="ViewModelBase.HasErrors"/> reads a binding of the same name.
+/// </summary>
+type internal BoundOverridingVm(model: int) =
+  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  override vm.HasErrors = vm.Get("HasErrors") (Binding.OneWayT.id >> Binding.mapModel (fun m -> m < 0))
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
 [<AutoOpen>]
 module Helpers =
 
@@ -638,3 +648,17 @@ module Validation =
 
     test <@ vm'.GetErrors "Positive" |> Seq.cast<obj> |> Seq.isEmpty @>
     test <@ vm'.HasErrors = false @>
+
+
+  /// An update announces every binding, so the one that the override reads announces its value already.
+  [<Fact>]
+  let ``when the override reads a binding named HasErrors, must trigger PC on HasErrors once per change`` () =
+    let vm = BoundOverridingVm(1)
+    let vm' = vm :> INotifyDataErrorInfo
+    vm'.HasErrors |> ignore // registers the binding
+    let events = EventCounter vm
+
+    vm.UpdateModel (-1)
+
+    test <@ vm'.HasErrors @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>

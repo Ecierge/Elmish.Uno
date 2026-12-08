@@ -543,6 +543,9 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
       let announcementCountBefore = helper.HasErrorsAnnouncementCount.Value
       let eventsToRaise = ViewModelHelper.getEventsToRaise newModel helper
       helper <- { helper with Model = newModel }
+      // An override can read a binding named HasErrors, and the notification of that binding announces the value then
+      if eventsToRaise |> List.contains (PropertyChanged (nameof vm.HasErrors)) then
+        ViewModelHelper.recordHasErrorsAnnouncement vm.HasErrors helper
       ViewModelHelper.raiseEvents eventsToRaise helper
       ViewModelHelper.raiseHasErrorsAfterUpdate hadErrors announcementCountBefore vm.HasErrors helper
 
