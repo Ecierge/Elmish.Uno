@@ -861,22 +861,24 @@ module SubModelErrors =
 
   let private hasErrors (vm: obj) = (vm :?> INotifyDataErrorInfo).HasErrors
 
-  let private twoChildren (toCollection: ChildVm array -> seq<ChildVm>) (childArgs: ViewModelArgs<int, string>) =
-    toCollection [| ChildVm childArgs; ChildVm childArgs |]
-
-  // Upcasts and not Seq.ofArray, which returns a lazy sequence over the array
-  let private asArray (vms: ChildVm array) = vms :> seq<ChildVm>
-
   /// <summary>
-  /// The kinds of collection that the factory of <see cref="Binding.SubModelT.seq"/> can return, by name
+  /// The kinds of collection that the factory of <see cref="Binding.SubModelT.seq"/> can return
   /// </summary>
-  let private indexedCollections : (string * (ChildVm array -> seq<ChildVm>)) list =
-    [ "array", asArray
-      "list", (fun vms -> List.ofArray vms :> seq<ChildVm>)
-      "ObservableCollection", (fun vms -> ObservableCollection vms :> seq<ChildVm>) ]
+  type CollectionKind =
+    | Array = 0
+    | List = 1
+    | ObservableCollection = 2
+    | HashSet = 3
 
-  let private allCollections =
-    ("HashSet", (fun (vms: ChildVm array) -> HashSet vms :> seq<ChildVm>)) :: indexedCollections
+  let private twoChildren (kind: CollectionKind) (childArgs: ViewModelArgs<int, string>) : seq<ChildVm> =
+    let vms = [| ChildVm childArgs; ChildVm childArgs |]
+    match kind with
+    // The array itself and not Seq.ofArray, which returns a lazy sequence over the array
+    | CollectionKind.Array -> vms
+    | CollectionKind.List -> List.ofArray vms
+    | CollectionKind.ObservableCollection -> ObservableCollection vms
+    | CollectionKind.HashSet -> HashSet vms
+    | _ -> invalidArg (nameof kind) $"Unknown kind of collection: {kind}"
 
 
   /// A static child registers its binding on the first read of its property, without any update of the parent.
@@ -999,19 +1001,22 @@ module SubModelErrors =
   /// <see cref="Binding.SubModelT.seq"/> creates one collection of view models, and the parent must listen
   /// to every one of them, whatever kind of collection the factory returns.
   /// </summary>
-  [<Fact>]
-  let ``SubModelT.seq: when a view model of the collection registers a validated binding on its first read, the parent must trigger PC on HasErrors once`` () =
-    for name, toCollection in allCollections do
-      let parent = CollectionParentVm(args (-1), twoChildren toCollection)
-      let children = parent.Children |> Seq.toArray // the view models have not registered their bindings yet
-      let events = EventCounter parent
+  [<Theory>]
+  [<InlineData(CollectionKind.Array)>]
+  [<InlineData(CollectionKind.List)>]
+  [<InlineData(CollectionKind.ObservableCollection)>]
+  [<InlineData(CollectionKind.HashSet)>]
+  let ``SubModelT.seq: when a view model of the collection registers a validated binding on its first read, the parent must trigger PC on HasErrors once`` (kind: CollectionKind) =
+    let parent = CollectionParentVm(args (-1), twoChildren kind)
+    let children = parent.Children |> Seq.toArray // the view models have not registered their bindings yet
+    let events = EventCounter parent
 
-      test <@ (name, hasErrors parent) = (name, false) @>
+    test <@ hasErrors parent = false @>
 
-      children[1].Value |> ignore
+    children[1].Value |> ignore
 
-      test <@ (name, hasErrors parent) = (name, true) @>
-      test <@ (name, events.NumPcTriggersFor "HasErrors") = (name, 1) @>
+    test <@ hasErrors parent @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
 
   /// <summary>
@@ -1020,7 +1025,7 @@ module SubModelErrors =
   /// </summary>
   [<Fact>]
   let ``SubModelT.seq: when the model is updated and the view models of the collection get and lose errors, the parent must trigger PC on HasErrors once per change`` () =
-    let parent = CollectionParentVm(args 1, twoChildren asArray)
+    let parent = CollectionParentVm(args 1, twoChildren CollectionKind.Array)
     for child in parent.Children do
       child.Value |> ignore
     let events = EventCounter parent
@@ -1060,17 +1065,20 @@ module SubModelErrors =
   /// Arrays, F# lists and <see cref="ObservableCollection{T}"/> are read without an enumerator, which would
   /// allocate on every read. A <see cref="HashSet{T}"/> has no index, so it is not in this test.
   /// </summary>
-  [<Fact>]
-  let ``SubModelT.seq: HasErrors with a counted collection must not allocate`` () =
-    for name, toCollection in indexedCollections do
-      let parent = CollectionParentVm(args (-1), twoChildren toCollection)
-      for child in parent.Children do
-        child.Value |> ignore
-      let parent' = parent :> INotifyDataErrorInfo
+  [<Theory>]
+  [<InlineData(CollectionKind.Array)>]
+  [<InlineData(CollectionKind.List)>]
+  [<InlineData(CollectionKind.ObservableCollection)>]
+  let ``SubModelT.seq: HasErrors with a counted collection must not allocate`` (kind: CollectionKind) =
+    let parent = CollectionParentVm(args (-1), twoChildren kind)
+    for child in parent.Children do
+      child.Value |> ignore
+    let parent' = parent :> INotifyDataErrorInfo
 
-      let allocated = allocatedBytes (fun () -> for _ in 1 .. 1000 do parent'.HasErrors |> ignore)
+    let allocated = allocatedBytes (fun () -> for _ in 1 .. 1000 do parent'.HasErrors |> ignore)
 
-      test <@ (name, parent'.HasErrors, allocated) = (name, true, 0L) @>
+    test <@ parent'.HasErrors @>
+    test <@ allocated = 0L @>
 
 
   /// <summary>

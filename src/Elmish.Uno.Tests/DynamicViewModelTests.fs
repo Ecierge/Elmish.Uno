@@ -1544,21 +1544,23 @@ module SubModelErrors =
   /// <see cref="Binding.addLazy"/> wraps the binding in a layer of its own. The predicate must get the model
   /// whether the marker is above or below that layer.
   /// </summary>
-  [<Fact>]
-  let ``addSubModelErrorsWhen: the order relative to addLazy must not matter`` () =
-    let before = childThatCountsWhen "Child" |> Binding.addSubModelErrorsWhen snd |> Binding.addLazy (=)
-    let after = childThatCountsWhen "Child" |> Binding.addLazy (=) |> Binding.addSubModelErrorsWhen snd
+  [<Theory>]
+  [<InlineData(true)>] // the marker is below addLazy
+  [<InlineData(false)>] // the marker is above addLazy
+  let ``addSubModelErrorsWhen: the order relative to addLazy must not matter`` (markerBelowLazy: bool) =
+    let child = childThatCountsWhen "Child"
+    let binding =
+      if markerBelowLazy then child |> Binding.addSubModelErrorsWhen snd |> Binding.addLazy (=)
+      else child |> Binding.addLazy (=) |> Binding.addSubModelErrorsWhen snd
+    let vm = TestVm((-1, true), binding)
+    let vm' = vm :> INotifyDataErrorInfo
 
-    for binding in [ before; after ] do
-      let vm = TestVm((-1, true), binding)
-      let vm' = vm :> INotifyDataErrorInfo
+    test <@ vm'.HasErrors @>
 
-      test <@ vm'.HasErrors @>
+    vm.UpdateModel ((-1), false)
 
-      vm.UpdateModel ((-1), false)
-
-      test <@ vm'.HasErrors = false @>
-      test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
+    test <@ vm'.HasErrors = false @>
+    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
 
 
   /// A marker in the wrong place would silently do nothing, so the view model logs an error that names the binding.
@@ -1577,18 +1579,22 @@ module SubModelErrors =
   /// <summary>
   /// XAML reads <see cref="INotifyDataErrorInfo.HasErrors"/> often, so counting a child must not make a read allocate.
   /// </summary>
-  [<Fact>]
-  let ``HasErrors with a counted child must not allocate`` () =
-    let withErrors = TestVm(-1, optionalChild "Child" |> Binding.addSubModelErrors) :> INotifyDataErrorInfo
-    let withoutErrors = TestVm(1, optionalChild "Child" |> Binding.addSubModelErrors) :> INotifyDataErrorInfo
+  [<Theory>]
+  [<InlineData(-1, true)>]
+  [<InlineData(1, false)>]
+  let ``HasErrors with a counted child must not allocate`` (model: int) (expected: bool) =
+    let vm = TestVm(model, optionalChild "Child" |> Binding.addSubModelErrors) :> INotifyDataErrorInfo
 
-    let allocatedWithErrors = allocatedBytes (fun () -> for _ in 1 .. 1000 do withErrors.HasErrors |> ignore)
-    let allocatedWithoutErrors = allocatedBytes (fun () -> for _ in 1 .. 1000 do withoutErrors.HasErrors |> ignore)
+    let allocated = allocatedBytes (fun () -> for _ in 1 .. 1000 do vm.HasErrors |> ignore)
 
-    test <@ withErrors.HasErrors @>
-    test <@ withoutErrors.HasErrors = false @>
-    test <@ allocatedWithErrors = 0L @>
-    test <@ allocatedWithoutErrors = 0L @>
+    test <@ vm.HasErrors = expected @>
+    test <@ allocated = 0L @>
+
+
+  /// A layer that wraps the marked binding
+  type LayerAboveMarker =
+    | Lazy = 0
+    | AlterMsgStream = 1
 
 
   /// <summary>
@@ -1596,17 +1602,23 @@ module SubModelErrors =
   /// through that layer, which boxes a value type. The view model therefore calls the predicate when the model changes,
   /// and not on every read of <see cref="INotifyDataErrorInfo.HasErrors"/>.
   /// </summary>
-  [<Fact>]
-  let ``HasErrors must not allocate when the marker is below addLazy or alterMsgStream`` () =
+  [<Theory>]
+  [<InlineData(LayerAboveMarker.Lazy)>]
+  [<InlineData(LayerAboveMarker.AlterMsgStream)>]
+  let ``HasErrors must not allocate when the marker is below addLazy or alterMsgStream`` (layer: LayerAboveMarker) =
     // The model is an int, so reading it through the Get of such a layer would box it
     let counted = optionalChild "Child" |> Binding.addSubModelErrors
-    for binding in [ counted |> Binding.addLazy (=); counted |> Binding.alterMsgStream id ] do
-      let vm = TestVm(-1, binding) :> INotifyDataErrorInfo
+    let binding =
+      match layer with
+      | LayerAboveMarker.Lazy -> counted |> Binding.addLazy (=)
+      | LayerAboveMarker.AlterMsgStream -> counted |> Binding.alterMsgStream id
+      | _ -> invalidArg (nameof layer) $"Unknown layer: {layer}"
+    let vm = TestVm(-1, binding) :> INotifyDataErrorInfo
 
-      let allocated = allocatedBytes (fun () -> for _ in 1 .. 1000 do vm.HasErrors |> ignore)
+    let allocated = allocatedBytes (fun () -> for _ in 1 .. 1000 do vm.HasErrors |> ignore)
 
-      test <@ vm.HasErrors @>
-      test <@ allocated = 0L @>
+    test <@ vm.HasErrors @>
+    test <@ allocated = 0L @>
 
 
 module SubModelSelectedItem =
