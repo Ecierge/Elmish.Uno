@@ -541,11 +541,12 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
       // A subclass can override HasErrors, so read the property and not the helper
       let hadErrors = vm.HasErrors
       let announcementCountBefore = helper.HasErrorsAnnouncementCount.Value
-      let eventsToRaise = ViewModelHelper.getEventsToRaise newModel helper
+      // An override can read a binding named HasErrors. The end of the update announces HasErrors,
+      // so the notification of that binding is left out
+      let eventsToRaise =
+        ViewModelHelper.getEventsToRaise newModel helper
+        |> List.filter ((<>) (PropertyChanged (nameof vm.HasErrors)))
       helper <- { helper with Model = newModel }
-      // An override can read a binding named HasErrors, and the notification of that binding announces the value then
-      if eventsToRaise |> List.contains (PropertyChanged (nameof vm.HasErrors)) then
-        ViewModelHelper.recordHasErrorsAnnouncement vm.HasErrors helper
       ViewModelHelper.raiseEvents eventsToRaise helper
       ViewModelHelper.raiseHasErrorsAfterUpdate hadErrors announcementCountBefore vm.HasErrors helper
 

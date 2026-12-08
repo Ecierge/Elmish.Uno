@@ -154,12 +154,17 @@ type internal RuleOverridingVm(model: int) =
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
 /// <summary>
-/// A static view model whose override of <see cref="ViewModelBase.HasErrors"/> reads a binding of the same name.
+/// A static view model whose override of <see cref="ViewModelBase.HasErrors"/> reads a validated binding of the same name,
+/// and that can switch its rule off.
 /// </summary>
 type internal BoundOverridingVm(model: int) =
   inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
 
-  override vm.HasErrors = vm.Get("HasErrors") (Binding.OneWayT.id >> Binding.mapModel (fun m -> m < 0))
+  member val Enabled = true with get, set
+
+  override vm.HasErrors =
+    vm.Get("HasErrors") (Binding.OneWayT.id >> Binding.mapModel (fun m -> m < 0) >> Binding.addValidation ValidatedVm.ErrorsOfPositive)
+    && vm.Enabled
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
@@ -662,3 +667,21 @@ module Validation =
 
     test <@ vm'.HasErrors @>
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// <summary>
+  /// A handler of an earlier event can change what the override returns, so only the value at the end of an update
+  /// tells whether <see cref="INotifyDataErrorInfo.HasErrors"/> changed.
+  /// </summary>
+  [<Fact>]
+  let ``when a handler changes the overriding value of HasErrors back during an update, must not trigger PC on HasErrors`` () =
+    let vm = BoundOverridingVm(1)
+    let vm' = vm :> INotifyDataErrorInfo
+    vm'.HasErrors |> ignore // registers the binding
+    let events = EventCounter vm
+    vm'.ErrorsChanged.Add (fun _ -> vm.Enabled <- false) // the update raises ErrorsChanged before PropertyChanged
+
+    vm.UpdateModel (-1)
+
+    test <@ vm'.HasErrors = false @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 0 @>
