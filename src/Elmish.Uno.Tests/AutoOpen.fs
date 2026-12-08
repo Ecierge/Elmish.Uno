@@ -51,8 +51,11 @@ type InvokeTester3<'a, 'b, 'c, 'd>(f: 'a -> 'b -> 'c -> 'd) =
 
 /// The bytes the current thread allocates while the action runs.
 /// The action runs once before the measured run, so that the JIT and static caches do not count.
+/// A garbage collection follows it, because it drops the caches that are held weakly, such as those of reflection:
+/// an application collects all the time, so what is measured must not rely on them.
 let allocatedBytes (action: unit -> unit) =
   action ()
+  System.GC.Collect ()
   let before = System.GC.GetAllocatedBytesForCurrentThread ()
   action ()
   System.GC.GetAllocatedBytesForCurrentThread () - before
