@@ -1465,6 +1465,54 @@ module SubModelErrors =
     test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
 
 
+  /// Without a key the view models are matched by position: an update changes them in place and adds or removes them at the end.
+  [<Fact>]
+  let ``unkeyed subModelSeq: when a child gets and loses errors, HasErrors of the parent must follow and trigger PC once per change`` () =
+    let binding : Binding<int list, obj> = Binding.subModelSeq (getSubModels = id, bindings = [ childBinding ]) "Items"
+    let vm = TestVm([ 1; 2 ], binding |> Binding.addSubModelErrors)
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors = false @>
+
+    vm.UpdateModel [ 1; -2 ] // the second child gets errors
+
+    test <@ vm'.HasErrors @>
+    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
+
+    vm.UpdateModel [ 1; -2; -3 ] // another child with errors appears
+
+    test <@ vm'.HasErrors @>
+    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
+
+    vm.UpdateModel [ 1 ] // the children with errors disappear
+
+    test <@ vm'.HasErrors = false @>
+    test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
+
+
+  /// A window and a dialog add their child when they open and remove it when they close, and the parent must announce both.
+  [<Theory>]
+  [<InlineData(WindowKind.Window)>]
+  [<InlineData(WindowKind.Dialog)>]
+  let ``window or dialog: when a child with errors is opened and closed, HasErrors of the parent must follow and trigger PC once per change`` (kind: WindowKind) =
+    let binding = windowChild kind (fun args -> DynamicViewModel<int, obj>(args, [ childBinding ])) "Child"
+    let vm = TestVm(0, binding |> Binding.addSubModelErrors)
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors = false @>
+
+    openWithoutShowing vm "Child" -1 |> ignore
+    vm.UpdateModel (-1) // ends as the update that opens it: the parent compares its HasErrors
+
+    test <@ vm'.HasErrors @>
+    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
+
+    vm.UpdateModel 0 // closes it
+
+    test <@ vm'.HasErrors = false @>
+    test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
+
+
   /// <summary>
   /// A view model with a child for each type of an entity counts only the child of the selected type,
   /// so a change of the selection alone can change <see cref="INotifyDataErrorInfo.HasErrors"/>.

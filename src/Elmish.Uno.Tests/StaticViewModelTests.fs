@@ -943,6 +943,24 @@ module SubModelErrors =
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
 
+  /// The child of a window or a dialog can register its binding when its content is shown, after the update that opened it.
+  [<Theory>]
+  [<InlineData(WindowKind.Window)>]
+  [<InlineData(WindowKind.Dialog)>]
+  let ``window or dialog: when the child registers a validated binding after it was opened, the parent must trigger PC on HasErrors once`` (kind: WindowKind) =
+    let parent = DynamicViewModel<int, string>(args 0, [ windowChild kind ChildVm "Child" |> Binding.addSubModelErrors ])
+    let child = openWithoutShowing parent "Child" -1 :?> ChildVm
+    IViewModel.updateModel (parent, -1)
+    let events = EventCounter parent
+
+    test <@ hasErrors parent = false @> // the child has not registered its binding yet
+
+    child.Value |> ignore
+
+    test <@ hasErrors parent @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
   /// <summary>
   /// Every level announces its own <see cref="INotifyDataErrorInfo.HasErrors"/>, so a change in a grandchild reaches the root.
   /// </summary>
