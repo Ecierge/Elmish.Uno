@@ -79,6 +79,13 @@ let errorOnEven m =
   else
     []
 
+// A rule across two properties, so it belongs to the model as a whole
+let errorsOnPasswordContainingValue m =
+  if m.Value <> "" && m.Password.Contains m.Value then
+    [ "The password must not contain the value" ]
+  else
+    []
+
 let bindings : Binding<Model, Msg> list = [
   "UpdateCount"
     |> Binding.oneWay(fun m -> m.UpdateCount)
@@ -93,7 +100,11 @@ let bindings : Binding<Model, Msg> list = [
     (fun m -> validatePassword m.Password))
   "Submit" |> Binding.cmdIf(
     (fun _ -> Submit),
-    (fun m -> (match validateInt42 m.Value with Ok _ -> true | Error _ -> false) && (validatePassword m.Password |> List.isEmpty)))
+    (fun m ->
+      (match validateInt42 m.Value with Ok _ -> true | Error _ -> false)
+      && (validatePassword m.Password |> List.isEmpty)
+      && (errorsOnPasswordContainingValue m |> List.isEmpty)))
+  Binding.entityValidation errorsOnPasswordContainingValue
 ]
 
 [<CompiledName("DesignInstance")>]
