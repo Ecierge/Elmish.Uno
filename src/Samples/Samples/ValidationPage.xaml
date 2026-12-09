@@ -95,19 +95,12 @@
       ErrorItemTemplate="{StaticResource ErrorItemTemplate}">
       <TextBox Description="Requires upper case, lower case and digit" Text="{Binding Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
     </ctrl:ValidationControl>
-
-    <!-- The empty PropertyName shows the errors of the whole model, not of one property -->
-    <ctrl:ValidationControl
+    <Button
       Grid.Row="2"
       Grid.ColumnSpan="2"
       Margin="5"
       HorizontalAlignment="Right"
-      PropertyName=""
-      ErrorItemTemplate="{StaticResource ErrorItemTemplate}">
-      <Button
-        HorizontalAlignment="Right"
-        Command="{Binding Submit}"
-        Content="Submit" />
-    </ctrl:ValidationControl>
+      Command="{Binding Submit}"
+      Content="Submit" />
   </Grid>
 </Page>
