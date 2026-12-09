@@ -186,6 +186,38 @@ type internal GrandparentVm(args: ViewModelArgs<int, string>) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// A static view model with a rule across both numbers of its model, registered in the constructor.
+type internal PairVm(model: int * int) as vm =
+  inherit ViewModelBase<int * int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  do vm.AddEntityValidation PairVm.ErrorsOf
+
+  static member ErrorsOf (a: int, b: int) = if a > b then [ "a must not exceed b" ] else []
+
+  member vm.AddAgain () = vm.AddEntityValidation PairVm.ErrorsOf
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// <summary>
+/// A static view model that registers its rule in the constructor, for a subclass that overrides <see cref="ViewModelBase.HasErrors"/>.
+/// </summary>
+type internal RuleBaseVm(model: int) as vm =
+  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  do vm.AddEntityValidation (fun m -> if m < 0 then [ "must not be negative" ] else [])
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// <summary>
+/// A subclass whose override of <see cref="ViewModelBase.HasErrors"/> reads a field, which is not set yet while the base class is being constructed.
+/// </summary>
+type internal DerivedRuleVm(model: int) =
+  inherit RuleBaseVm(model)
+
+  let forced = ref false
+
+  override _.HasErrors = base.HasErrors || forced.Value
+
 /// <summary>
 /// A static view model whose <see cref="ViewModelBase.HasErrors"/> adds a rule on the model, so that it can be <see langword="true"/> before anything announced it.
 /// </summary>
@@ -1123,3 +1155,100 @@ module SubModelErrors =
 
     test <@ hasErrors parent = false @>
     test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
+
+
+module EntityValidation =
+
+  let private errorsOf (vm: INotifyDataErrorInfo) (name: string | null) =
+    vm.GetErrors name |> Seq.cast<string> |> Seq.toList
+
+
+  /// <summary>
+  /// A caller asks <see cref="INotifyDataErrorInfo.GetErrors"/> for the errors of the whole object
+  /// with <see langword="null"/> or with an empty name, and both must work.
+  /// </summary>
+  [<Fact>]
+  let ``when registered in the constructor, GetErrors must return the entity-level errors for null and for an empty name`` () =
+    let vm = PairVm((2, 1))
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors @>
+    test <@ errorsOf vm' null = [ "a must not exceed b" ] @>
+    test <@ errorsOf vm' "" = [ "a must not exceed b" ] @>
+
+    vm.UpdateModel (1, 2)
+
+    test <@ vm'.HasErrors = false @>
+    test <@ errorsOf vm' null = [] @>
+    test <@ errorsOf vm' "" = [] @>
+
+
+  /// <summary>
+  /// <see cref="INotifyDataErrorInfo.ErrorsChanged"/> with an empty name announces errors of the whole object.
+  /// <see cref="INotifyPropertyChanged.PropertyChanged"/> with an empty name would say that all properties changed.
+  /// </summary>
+  [<Fact>]
+  let ``when the errors change, must trigger EC for the empty name and PC on HasErrors once per change, and never PC for the empty name`` () =
+    let vm = PairVm((1, 2))
+    let events = EventCounter vm
+
+    vm.UpdateModel (3, 2) // errors appear
+
+    test <@ events.NumEcTriggersFor "" = 1 @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+    vm.UpdateModel (4, 2) // the same errors
+
+    test <@ events.NumEcTriggersFor "" = 1 @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+    vm.UpdateModel (1, 2) // errors gone
+
+    test <@ events.NumEcTriggersFor "" = 2 @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
+    test <@ events.NumPcTriggersFor "" = 0 @>
+
+
+  /// <summary>
+  /// A listener reads the first value of <see cref="INotifyDataErrorInfo.HasErrors"/> when it subscribes,
+  /// so errors that the constructor finds are not a change.
+  /// </summary>
+  [<Fact>]
+  let ``when the errors are there from the start, must trigger PC on HasErrors only when they are gone`` () =
+    let vm = PairVm((2, 1))
+    let events = EventCounter vm
+
+    vm.UpdateModel (3, 1) // the same errors
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 0 @>
+
+    vm.UpdateModel (1, 2)
+
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// <summary>
+  /// While the base class is being constructed, the fields of a subclass are not set yet,
+  /// so a call of its override of <see cref="ViewModelBase.HasErrors"/> from there fails.
+  /// </summary>
+  [<Fact>]
+  let ``when the constructor of a base class registers it, an override of HasErrors must not be read there`` () =
+    let vm = DerivedRuleVm 1 // the override would throw if the base class read it
+    let events = EventCounter vm
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors = false @>
+
+    vm.UpdateModel -1
+
+    test <@ vm'.HasErrors @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// The errors of the whole model have one name, the empty one. A view model therefore has one such validation,
+  /// and all rules go into one function.
+  [<Fact>]
+  let ``when it is registered twice, must fail and name the reason`` () =
+    let vm = PairVm((1, 2))
+
+    raisesWith<exn> <@ vm.AddAgain () @> (fun e -> <@ e.Message.Contains "already has entity-level validation" @>)

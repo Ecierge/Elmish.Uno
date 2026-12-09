@@ -122,7 +122,7 @@ type internal ViewModelHelper<'model, 'msg> =
       j < checks.Length
 
   member x.GetErrors name =
-    let name = name |> Option.ofObj |> Option.defaultValue "<null>"
+    let name = name |> Option.ofObj |> Option.defaultValue "" // entity-level errors are being requested when given null or "", and they are registered under the empty name  https://docs.microsoft.com/en-us/dotnet/api/system.componentmodel.inotifydataerrorinfo.geterrors#:~:text=null%20or%20Empty%2C%20to%20retrieve%20entity-level%20errors
     x.LoggingArgs.log.LogTrace("[{BindingNameChain}] GetErrors {BindingName}", x.LoggingArgs.nameChain, name)
     x.ValidationErrors
     |> IReadOnlyDictionary.tryFind name
@@ -574,7 +574,10 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
                 match errors with
                 | ValueSome errors when not errors.Value.IsEmpty -> ViewModelHelper.raiseEvents [ErrorsChanged name] helper
                 | _ -> ()
-                ViewModelHelper.raiseHasErrorsIfChanged vm.HasErrors helper
+                // The empty name is the entity-level validation, which a constructor registers. An override of HasErrors
+                // can read there what its subclass has not set yet, so the value of the base class is announced
+                let hasErrors = if name = "" then helper.HasErrors else vm.HasErrors
+                ViewModelHelper.raiseHasErrorsIfChanged hasErrors helper
                 return vmBinding
           }
           return Get(nameChain).Recursive(helper.Model, vmBinding)
@@ -622,6 +625,21 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
 
   member vm.Set<'T> (binding: Binding<'model, 'msg, 'T>, value: 'T) =
     vm.Set<'T>(value, binding.Name) (fun _ -> binding)
+
+  /// <summary>
+  ///   Validates the model as a whole and not a single property, for example a rule across several properties.
+  ///   Call it from the constructor, at most once, and put all rules into one function.
+  ///   The errors are returned by <see cref="GetErrors"/> for <see langword="null"/> and for an empty property name,
+  ///   <see cref="INotifyDataErrorInfo.ErrorsChanged"/> is raised for the empty property name when they change,
+  ///   and they count in <see cref="HasErrors"/>.
+  ///   It does not call an override of <see cref="HasErrors"/>, so a subclass of the class that calls it can override the property.
+  /// </summary>
+  /// <param name="validate">Returns the errors associated with the given model.</param>
+  member vm.AddEntityValidation (validate: 'model -> string list) : unit =
+    if helper.Bindings.ContainsKey "" then
+      log.LogError("[{BindingNameChain}] AddEntityValidation FAILED: The view model already has entity-level validation, put all rules into one function", nameChain)
+      failwithf $"[%s{nameChain}] AddEntityValidation FAILED: The view model already has entity-level validation"
+    vm.Get<objnull>(createBinding (BindingData.entityValidation validate) "") |> ignore
 
   abstract HasErrors : bool
   default _.HasErrors = helper.HasErrors
