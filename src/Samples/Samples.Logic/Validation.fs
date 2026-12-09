@@ -79,7 +79,7 @@ let errorOnEven m =
   else
     []
 
-// A rule across two properties also gates submission
+// A rule across two properties, so it belongs to the model as a whole
 let errorsOnPasswordContainingValue m =
   if m.Value <> "" && m.Password.Contains m.Value then
     [ "The password must not contain the value" ]
@@ -104,6 +104,7 @@ let bindings : Binding<Model, Msg> list = [
       (match validateInt42 m.Value with Ok _ -> true | Error _ -> false)
       && (validatePassword m.Password |> List.isEmpty)
       && (errorsOnPasswordContainingValue m |> List.isEmpty)))
+  Binding.entityValidation errorsOnPasswordContainingValue
 ]
 
 [<CompiledName("DesignInstance")>]

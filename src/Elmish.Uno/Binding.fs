@@ -66,6 +66,18 @@ module Binding =
     |> mapData (addValidation validate)
 
   /// <summary>
+  ///   Validates the model as a whole and not a single property, for example a rule across several properties.
+  ///   The errors are returned by <see cref="INotifyDataErrorInfo.GetErrors"/> for <see langword="null"/> and for an empty property name,
+  ///   <see cref="INotifyDataErrorInfo.ErrorsChanged"/> is raised for the empty property name when they change,
+  ///   and they count in <see cref="INotifyDataErrorInfo.HasErrors"/>.
+  ///   The view model never raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for the empty name, which would mean all properties.
+  ///   Add it at most once to the bindings of a view model, and put all rules into one function.
+  /// </summary>
+  /// <param name="validate">Returns the errors associated with the given model.</param>
+  let entityValidation (validate: 'model -> string list) : Binding<'model, 'msg> =
+    createBinding (BindingData.entityValidation validate) ""
+
+  /// <summary>
   ///   Counts the errors of the child view models that the given sub-model binding creates in
   ///   <see cref="INotifyDataErrorInfo.HasErrors"/> of the view model that holds the binding.
   ///   The view model raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for <see cref="INotifyDataErrorInfo.HasErrors"/>
