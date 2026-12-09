@@ -66,6 +66,38 @@ module Binding =
     |> mapData (addValidation validate)
 
   /// <summary>
+  ///   Counts the errors of the child view models that the given sub-model binding creates in
+  ///   <see cref="INotifyDataErrorInfo.HasErrors"/> of the view model that holds the binding.
+  ///   The view model raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for <see cref="INotifyDataErrorInfo.HasErrors"/>
+  ///   when the aggregate changes, also when a child view model creates its validated bindings on the first read of its property.
+  ///   A child view model that you implement yourself is heard when it raises <see cref="INotifyDataErrorInfo.ErrorsChanged"/>
+  ///   or <see cref="INotifyPropertyChanged.PropertyChanged"/> for <see cref="INotifyDataErrorInfo.HasErrors"/>.
+  ///   Valid for <see cref="Binding.subModel"/>, <see cref="Binding.subModelOpt"/>, <see cref="Binding.subModelSeq"/>,
+  ///   <see cref="Binding.subModelWin"/> and <see cref="Binding.subModelDialog"/> bindings, typed or not;
+  ///   on a binding of another kind the marker is ignored and an error is logged.
+  ///   With <see cref="Binding.SubModelT.seq"/> every view model of the collection counts. Its factory must return a collection,
+  ///   such as an array or a list: a lazy sequence is not read, and an error is logged.
+  /// </summary>
+  /// <param name="binding">The sub-model binding whose children's errors count.</param>
+  let addSubModelErrors (binding: Binding<'model, 'msg, 't>) : Binding<'model, 'msg, 't> =
+    binding
+    |> mapData (BindingData.addSubModelErrors (fun _ -> true))
+
+  /// <summary>
+  ///   Like <see cref="addSubModelErrors"/>, but the errors of the child view models count only while the model satisfies the predicate.
+  ///   Use it where the children that do not apply to the model are still alive, for example a tab for each type of an entity
+  ///   of which only the selected one is relevant.
+  /// </summary>
+  /// <param name="counts">
+  ///   Returns whether the errors of the children count for the given model.
+  ///   The view model calls it when its model changes and not on every read of <see cref="INotifyDataErrorInfo.HasErrors"/>.
+  /// </param>
+  /// <param name="binding">The sub-model binding whose children's errors count.</param>
+  let addSubModelErrorsWhen (counts: 'model -> bool) (binding: Binding<'model, 'msg, 't>) : Binding<'model, 'msg, 't> =
+    binding
+    |> mapData (BindingData.addSubModelErrors counts)
+
+  /// <summary>
   ///   Adds laziness to the updating of the given binding. If the models are considered equal,
   ///   then updating of the given binding is skipped.
   /// </summary>

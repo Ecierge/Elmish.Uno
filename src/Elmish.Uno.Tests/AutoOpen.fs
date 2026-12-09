@@ -3,6 +3,9 @@ module AutoOpen
 
 open Hedgehog.FSharp
 
+open Elmish.Uno
+open Elmish.Uno.BindingVmHelpers
+
 
 type InvokeTester<'a, 'b>(f: 'a -> 'b) =
   let mutable count = 0
@@ -51,11 +54,55 @@ type InvokeTester3<'a, 'b, 'c, 'd>(f: 'a -> 'b -> 'c -> 'd) =
 
 /// The bytes the current thread allocates while the action runs.
 /// The action runs once before the measured run, so that the JIT and static caches do not count.
+/// A garbage collection follows it, because it drops the caches that are held weakly, such as those of reflection:
+/// an application collects all the time, so what is measured must not rely on them.
 let allocatedBytes (action: unit -> unit) =
   action ()
+  System.GC.Collect ()
   let before = System.GC.GetAllocatedBytesForCurrentThread ()
   action ()
   System.GC.GetAllocatedBytesForCurrentThread () - before
+
+
+/// The two sub-model bindings that show their child in a window of its own.
+type WindowKind =
+  | Window = 0
+  | Dialog = 1
+
+
+/// A window or dialog binding that is closed while the model is zero, and whose child otherwise has that model.
+/// A test cannot show a window or a dialog, so asking the application for one fails.
+let internal windowChild
+    (kind: WindowKind)
+    (createViewModel: ViewModelArgs<int, 'bindingMsg> -> #IViewModel<int, 'bindingMsg>)
+    name
+    : Binding<int, string> =
+  let getState m = if m = 0 then WindowState.Closed else WindowState.Visible m
+  let toMsg _ _ = ""
+  let onCloseRequested _ = ValueNone
+  match kind with
+  | WindowKind.Window ->
+    Binding.SubModelWinT.create getState createViewModel toMsg (fun _ _ -> failwith "A test cannot show a window") onCloseRequested name
+    |> Binding.boxT
+  | _ ->
+    Binding.SubModelDialogT.create getState createViewModel toMsg (fun _ _ -> failwith "A test cannot show a dialog") onCloseRequested name
+    |> Binding.boxT
+
+
+/// Puts a child into a window or dialog binding whose errors count, as the update that opens it does, but shows nothing.
+/// The binding creates the child, so the view model listens to it as it does to the child of a shown window.
+let internal openWithoutShowing (vm: DynamicViewModel<int, string>) name (childModel: int) =
+  let args = ViewModelArgs.create (box childModel) ignore name LoggingViewModelArgs.none
+  match vm.Bindings[name] with
+  | SubModelErrors { Binding = BaseVmBinding (SubModelWin b) } ->
+    let child = b.SubModelWinData.CreateViewModel args
+    b.SetVmWinState (WindowState.Visible child)
+    nonNull child
+  | SubModelErrors { Binding = BaseVmBinding (SubModelDialog b) } ->
+    let child = b.SubModelDialogData.CreateViewModel args
+    b.SetVmWinState (WindowState.Visible child)
+    nonNull child
+  | _ -> failwith $"{name} is not a window or dialog binding whose errors count"
 
 
 [<RequireQualifiedAccess>]

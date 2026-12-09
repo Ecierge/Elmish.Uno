@@ -95,7 +95,6 @@
       ErrorItemTemplate="{StaticResource ErrorItemTemplate}">
       <TextBox Description="Requires upper case, lower case and digit" Text="{Binding Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
     </ctrl:ValidationControl>
-
     <Button
       Grid.Row="2"
       Grid.ColumnSpan="2"
