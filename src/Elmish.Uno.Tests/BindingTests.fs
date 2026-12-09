@@ -2025,23 +2025,6 @@ module subModelSelectedItem =
 
 
 
-module entityValidation =
-
-
-  /// <summary>
-  /// <see cref="INotifyDataErrorInfo.GetErrors"/> is asked for the errors of the whole object with an empty name,
-  /// so the binding has that name.
-  /// </summary>
-  [<Property>]
-  let ``has the empty name and the validation of the model`` (x: int) =
-    let validate (m: int) = if m < 0 then [ string m ] else []
-    let binding : Binding<int, obj> = Binding.entityValidation validate
-    let d = getValidationData (fun _ -> binding)
-
-    test <@ binding.Name = "" @>
-    test <@ d.Validate x = validate x @>
-
-
 module addSubModelErrors =
 
   let private getSubModelErrorsData binding =

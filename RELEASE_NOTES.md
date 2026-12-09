@@ -3,7 +3,6 @@
 * `HasErrors` does not allocate anymore, and a `ViewModelBase` raises `PropertyChanged` for it with the same logic as a `DynamicViewModel`: from the virtual `HasErrors` that a subclass can override. The first read of a validated property raises `ErrorsChanged` only when the binding has errors.
 * `ViewModelBase.Get` and `Set` receive the member name from F# callers, so `base.Get() factory` and `base.Set(value) factory` work from F#.
 * Add `Binding.addSubModelErrors` and `Binding.addSubModelErrorsWhen`: the errors of child view models count in the `HasErrors` of the parent, which raises `PropertyChanged` for it.
-* Add `Binding.entityValidation` and `ViewModelBase.AddEntityValidation`: validation of the whole model, returned by `GetErrors` for `null` and `""`, with `ErrorsChanged` for `""`.
 
 #### 4.0.0-beta-56
 * Add NotifyPropertyChanged for the HasErrors property.

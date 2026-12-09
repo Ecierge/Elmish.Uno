@@ -132,19 +132,6 @@ Keep in mind that by default, WPF controls do not display errors. To display err
 
 There are also variants of the two-way validating bindings for option-wrapped values.
 
-#### Validating the whole model
-
-*Relevant sample: Validation - ([XAML view](src/Samples/Samples/ValidationPage.xaml) and [F# logic](src/Samples/Samples.Logic/Validation.fs))*
-
-A rule across several properties belongs to the model as a whole and not to one property. `INotifyDataErrorInfo` reports such errors (entity-level errors) for a `null` or empty property name. Add `Binding.entityValidation` to the bindings of a view model, or call `AddEntityValidation` from the constructor of a `ViewModelBase` subclass, with a function that returns the errors of the model:
-
-```f#
-Binding.entityValidation (fun m ->
-  if m.Password.Contains m.Value then [ "The password must not contain the value" ] else [])
-```
-
-`GetErrors` returns these errors for `null` and for `""`, `ErrorsChanged` is raised for `""` when they change, and they count in `HasErrors`. `PropertyChanged` is never raised for `""`, because it means that all properties changed. Use it at most once in a view model and put all rules into one function. To show the errors, point a control at the empty property name, for example `ValidationControl PropertyName=""` in the sample.
-
 #### Counting the errors of child view models
 
 By default the `HasErrors` of a view model does not include the errors of its child view models. Add `Binding.addSubModelErrors` to a `subModel`, `subModelOpt`, `subModelSeq`, `subModelWin` or `subModelDialog` binding (typed or not), and the errors of the view models that the binding creates count in the `HasErrors` of the parent. `Binding.addSubModelErrorsWhen` counts them only while a predicate of the model holds, for example when a view model has a child for each type of an entity and only the selected type is relevant.
