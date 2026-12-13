@@ -17,8 +17,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macOS-latest]
-        dotnet: [9.0.x]
+        dotnet: [11.0.x]
     runs-on: ${{ matrix.os }}
+
+    # FSharp.Collections.Immutable comes from the public GitHub Packages feed of fsprojects (see NuGet.Config).
+    # GitHub Packages wants a token even for public packages, the token of the workflow is enough.
+    permissions:
+      contents: read
+      packages: read
 
     steps:
 
@@ -33,6 +39,8 @@ jobs:
       run: dotnet tool restore
 
     - name: Restore NuGet packages
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # NuGet.Config expands %GITHUB_TOKEN% for the fsprojects feed
       run: dotnet restore Elmish.Uno.sln
 
     - name: Build
