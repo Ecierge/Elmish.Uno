@@ -18,6 +18,7 @@ type UpdateData =
 
 module UpdateData =
   let isPropertyChanged = function PropertyChanged _ -> true | _ -> false
+  let isErrorsChanged = function ErrorsChanged _ -> true | _ -> false
 
 
 type GetErrorSubModelSelectedItem =
@@ -857,13 +858,13 @@ type Update<'t>
       | Validatation b ->
           let updates = this.Recursive(currentModel, newModel, b.Binding)
           let newErrors = b.Validate newModel
+          // A validation inside this one can announce a change. What counts is a change of the combined errors
+          let announced = updates |> List.exists UpdateData.isErrorsChanged
           if b.Errors.Value = newErrors then
-            updates
+            if announced then updates |> List.filter (UpdateData.isErrorsChanged >> not) else updates
           else
             b.Errors.Value <- newErrors
-            // A validation inside this one can have announced the change already
-            let errorsChanged = ErrorsChanged name
-            if updates |> List.contains errorsChanged then updates else errorsChanged :: updates
+            if announced then updates else ErrorsChanged name :: updates
       | Lazy b ->
           let currentModel' = currentModel |> b.Get
           let newModel' = newModel |> b.Get

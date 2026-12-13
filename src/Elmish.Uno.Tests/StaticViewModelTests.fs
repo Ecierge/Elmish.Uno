@@ -129,6 +129,21 @@ type internal TwiceValidatedVm(model: int) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// A static view model whose property has two validations that report the same error for different values.
+type internal SameErrorVm(model: int) =
+  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  static member ErrorsOfPositive m = if m <= 0 then [ "must be valid" ] else []
+  static member ErrorsOfEven m = if m % 2 <> 0 then [ "must be valid" ] else []
+
+  member vm.Value =
+    vm.Get(
+      Binding.OneWayT.id "Value"
+      |> Binding.addValidation SameErrorVm.ErrorsOfPositive
+      |> Binding.addValidation SameErrorVm.ErrorsOfEven)
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
 /// A static view model whose binding factory reads the property that it creates the binding for, once.
 type internal ReentrantVm(model: int) =
   inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
@@ -483,6 +498,18 @@ module Validation =
 
     test <@ vm'.HasErrors @>
     test <@ vm'.GetErrors "Value" |> Seq.cast<string> |> Seq.toList = [ "must be positive" ] @>
+
+
+  [<Fact>]
+  let ``when an error moves from one validation to the other, must not trigger EC`` () =
+    let vm = SameErrorVm(-2) // the inner one fails
+    let _ = vm.Value
+    let events = EventCounter vm
+
+    vm.UpdateModel 1 // the outer one fails with the same error
+
+    test <@ events.NumEcTriggersFor "Value" = 0 @>
+    test <@ (vm :> INotifyDataErrorInfo).GetErrors "Value" |> Seq.cast<string> |> Seq.toList = [ "must be valid" ] @>
 
 
   /// An error that both validations find at once is one change of the errors of the property.
