@@ -592,18 +592,28 @@ type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
 /// </summary>
 type SubModelErrorsSubscription(loggingArgs: LoggingViewModelArgs, name: string, onChildHasErrorsChanged: unit -> unit) =
 
+  // One handler of each kind for all view models of the binding, removed before it is added: the factory can
+  // return a view model again, and one handler more for every time would make the parent compare that often
+  let onPropertyChanged =
+    PropertyChangedEventHandler (fun _ args ->
+      // An empty or null name means that all properties changed
+      if String.IsNullOrEmpty args.PropertyName || args.PropertyName = "HasErrors" then
+        onChildHasErrorsChanged ())
+
+  let onErrorsChanged = EventHandler<DataErrorsChangedEventArgs> (fun _ _ -> onChildHasErrorsChanged ())
+
   // Both notifications: ViewModelBase raises both, and a view model of the application's own can raise
   // only ErrorsChanged. Hearing a change twice is harmless, because the parent announces a value once
   let listenTo (vm: obj) =
     match vm with
     | :? INotifyPropertyChanged as child ->
-      child.PropertyChanged.Add (fun args ->
-        // An empty or null name means that all properties changed
-        if String.IsNullOrEmpty args.PropertyName || args.PropertyName = "HasErrors" then
-          onChildHasErrorsChanged ())
+      child.PropertyChanged.RemoveHandler onPropertyChanged
+      child.PropertyChanged.AddHandler onPropertyChanged
     | _ -> ()
     match vm with
-    | :? INotifyDataErrorInfo as child -> child.ErrorsChanged.Add (fun _ -> onChildHasErrorsChanged ())
+    | :? INotifyDataErrorInfo as child ->
+      child.ErrorsChanged.RemoveHandler onErrorsChanged
+      child.ErrorsChanged.AddHandler onErrorsChanged
     | _ -> ()
 
   // A child is a view model, or the collection of view models that SubModelT.seq creates
@@ -646,7 +656,7 @@ type Initialize<'t>
       (loggingArgs: LoggingViewModelArgs,
        name: string,
        getFunctionsForSubModelSelectedItem: string -> SelectedItemBinding<obj, obj, 't, obj> voption,
-       onChildHasErrorsChanged: unit -> unit) =
+       getOnChildHasErrorsChanged: unit -> (unit -> unit)) =
 
   let { log = log
         logPerformance = logPerformance
@@ -865,7 +875,7 @@ type Initialize<'t>
           return b.AddValidation initialModel validate
       | SubModelErrorsData d ->
           // Every view model that the binding creates, now and on later updates, tells the parent when its HasErrors changes
-          let bindingData = SubModelErrorsSubscription(loggingArgs, name, onChildHasErrorsChanged).Recursive d.BindingData
+          let bindingData = SubModelErrorsSubscription(loggingArgs, name, getOnChildHasErrorsChanged ()).Recursive d.BindingData
           let! b = this.Recursive(initialModel, dispatch, getRootModel, getCurrentModel, bindingData)
           return { Binding = b; Counts = d.Counts } |> SubModelErrors
       | LazyData d ->

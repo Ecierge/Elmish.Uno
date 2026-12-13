@@ -7,6 +7,7 @@ open System.Collections.Generic
 open System.Collections.ObjectModel
 open System.Collections.Specialized
 open System.ComponentModel
+open System.Runtime.CompilerServices
 open System.Windows.Input
 
 open Xunit
@@ -338,6 +339,44 @@ type internal SiblingsVm(args: ViewModelArgs<Validity, string>) =
     vm.Get (
       Binding.SubModelT.req (fun childArgs -> ReadingChildVm(childArgs, fun () -> vm.First)) "Second"
       |> Binding.addSubModelErrors)
+
+/// <summary>
+/// A child view model that is not a <see cref="ViewModelBase"/>, that the factory hands out again and again,
+/// and that counts how often its <see cref="INotifyDataErrorInfo.HasErrors"/> is read.
+/// </summary>
+type internal KeptChildVm() =
+  let propertyChanged = Event<PropertyChangedEventHandler, PropertyChangedEventArgs>()
+  let errorsChanged = DelegateEvent<EventHandler<DataErrorsChangedEventArgs>>()
+
+  member val HasErrorsReads = 0 with get, set
+
+  member vm.RaisePropertyChanged (name: string) = propertyChanged.Trigger(vm, PropertyChangedEventArgs name)
+
+  member vm.RaiseErrorsChanged (name: string) = errorsChanged.Trigger [| box vm; box (DataErrorsChangedEventArgs name) |]
+
+  interface IViewModel<Validity, string> with
+    member _.CurrentModel = Valid
+    member _.UpdateModel _ = ()
+
+  interface INotifyPropertyChanged with
+    [<CLIEvent>]
+    member _.PropertyChanged = propertyChanged.Publish
+
+  interface INotifyDataErrorInfo with
+    [<CLIEvent>]
+    member _.ErrorsChanged = errorsChanged.Publish
+    member vm.HasErrors =
+      vm.HasErrorsReads <- vm.HasErrorsReads + 1
+      false
+    member _.GetErrors _ = Seq.empty<string> :> IEnumerable
+
+/// <summary>
+/// A static view model whose child is kept outside of it, and the errors of the child count in <see cref="ViewModelBase.HasErrors"/>.
+/// </summary>
+type internal KeptChildParentVm(args: ViewModelArgs<Validity, string>, child: KeptChildVm) =
+  inherit ViewModelBase<Validity, string>(args)
+
+  member vm.Child = vm.Get (Binding.SubModelT.req (fun _ -> child) "Child" |> Binding.addSubModelErrors)
 
 [<AutoOpen>]
 module Helpers =
@@ -1281,3 +1320,50 @@ module SubModelErrors =
 
     test <@ hasErrors parent = false @>
     Assert.Equal<bool> ([ false ], announced)
+
+
+  /// The factory can hand out one view model again and again, for example one that the application keeps.
+  /// The parent must listen to it once, or every reopening makes the parent handle each notification once more.
+  [<Fact>]
+  let ``when the factory returns the same child again, the parent must handle each notification of it once`` () =
+    let child = KeptChildVm()
+    let bindings = [ Binding.SubModelT.vopt (fun _ -> child) "Child" |> Binding.addSubModelErrors |> Binding.boxT ]
+    let parent = DynamicViewModel<Validity voption, string>(args (ValueSome Valid), bindings)
+    for _ in 1 .. 3 do
+      IViewModel.updateModel (parent, ValueNone) // closes the child
+      IViewModel.updateModel (parent, ValueSome Valid) // and the factory returns it again
+    child.HasErrorsReads <- 0
+
+    child.RaisePropertyChanged "HasErrors"
+    child.RaiseErrorsChanged "Value"
+
+    // One read for each of the two notifications: the parent compares its HasErrors once for each
+    test <@ child.HasErrorsReads = 2 @>
+
+
+  // Not inlined, so that nothing on the stack of the test keeps the parent alive
+  [<MethodImpl(MethodImplOptions.NoInlining)>]
+  let private createParentOf (child: KeptChildVm) (isStatic: bool) =
+    if isStatic then
+      let parent = KeptChildParentVm(args Valid, child)
+      parent.Child |> ignore // registers the binding, which creates the child
+      WeakReference parent
+    else
+      let bindings = [ Binding.SubModelT.req (fun _ -> child) "Child" |> Binding.addSubModelErrors |> Binding.boxT ]
+      WeakReference (DynamicViewModel<Validity, string>(args Valid, bindings))
+
+
+  /// A child that the application keeps must not keep its parents alive with it.
+  [<Theory>]
+  [<InlineData(true)>] // a ViewModelBase parent
+  [<InlineData(false)>] // a DynamicViewModel parent
+  let ``when a child outlives its parent, the child must not keep the parent alive`` (isStatic: bool) =
+    let child = KeptChildVm()
+
+    let parent = createParentOf child isStatic
+    GC.Collect ()
+    GC.WaitForPendingFinalizers ()
+    GC.Collect ()
+
+    test <@ not parent.IsAlive @>
+    GC.KeepAlive child // the child lived while the parent was collected

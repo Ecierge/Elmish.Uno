@@ -57,6 +57,7 @@ module internal IViewModel =
 type internal ChildErrorsListener(suspended: bool) =
   let mutable suspended = suspended
   let mutable onChanged : unit -> unit = ignore
+  let mutable weakNotify : (unit -> unit) voption = ValueNone
 
   /// <summary>
   /// <see langword="true"/> while the parent is constructing or updating itself.
@@ -74,6 +75,23 @@ type internal ChildErrorsListener(suspended: bool) =
   member _.Notify () =
     if not suspended then
       onChanged ()
+
+  /// <summary>
+  /// <see cref="Notify"/> for child view models to keep. It holds this listener, and so the parent view model,
+  /// through a <see cref="WeakReference{T}"/>, because the application can keep a child view model longer than its parent.
+  /// All bindings share it, and it is made on the first request, so that a parent without marked bindings has none.
+  /// </summary>
+  member this.WeakNotify () =
+    match weakNotify with
+    | ValueSome notify -> notify
+    | ValueNone ->
+      let listener = WeakReference<ChildErrorsListener> this
+      let notify () =
+        match listener.TryGetTarget () with
+        | true, target -> target.Notify ()
+        | _ -> ()
+      weakNotify <- ValueSome notify
+      notify
 
 type internal ViewModelHelper<'model, 'msg> =
   { GetSender: unit -> obj
@@ -298,7 +316,7 @@ type DynamicViewModel<'model, 'msg when 'model : not null and 'msg : not null>
 
   let (bindings, validationErrors, childChecks) =
     let initializeBinding initializedBindings binding =
-      Initialize(loggingArgs, binding.Name, ViewModelHelper.getFunctionsForSubModelSelectedItem loggingArgs initializedBindings, childErrors.Notify)
+      Initialize(loggingArgs, binding.Name, ViewModelHelper.getFunctionsForSubModelSelectedItem loggingArgs initializedBindings, childErrors.WeakNotify)
         .Recursive(initialModel, dispatch, (fun () -> this |> IViewModel.currentModel :> obj), (fun () -> this |> IViewModel.currentModel), binding.Data)
 
     log.LogTrace("[{BindingNameChain}] Initializing bindings", nameChain)
@@ -540,7 +558,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   do childErrors.OnChanged <- fun () -> ViewModelHelper.raiseHasErrorsIfChanged (this.CurrentHasErrors ()) helper
 
   let initializeBinding initializedBindings binding =
-    Initialize(loggingArgs, binding.Name, ViewModelHelper.getFunctionsForSubModelSelectedItem loggingArgs initializedBindings, childErrors.Notify)
+    Initialize(loggingArgs, binding.Name, ViewModelHelper.getFunctionsForSubModelSelectedItem loggingArgs initializedBindings, childErrors.WeakNotify)
       .Recursive((this |> IViewModel.currentModel), dispatch, (fun () -> this |> IViewModel.currentModel :> obj), (fun () -> this |> IViewModel.currentModel), binding.Data)
 
   member vm.NotifyPropertyChanged (name: string) =
