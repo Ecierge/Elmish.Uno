@@ -3,6 +3,8 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>$(DotNetVersion)</TargetFramework>
+    <!-- The benchmark runner only links Uno.WinUI, it is not an application head that needs Uno.Sdk -->
+    <UnoDisableUNOB0029Validation>true</UnoDisableUNOB0029Validation>
   </PropertyGroup>
 
   <ItemGroup>
