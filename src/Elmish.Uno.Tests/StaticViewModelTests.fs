@@ -215,12 +215,14 @@ type internal PeriodVm(model: Period) as vm =
 
   do vm.AddEntityValidation Period.errors
 
+  member vm.Start = vm.Get (Binding.OneWayT.id "Start" |> Binding.mapModel (fun (period: Period) -> period.Start))
+
   member vm.AddAgain () = vm.AddEntityValidation Period.errors
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
 /// <summary>
-/// A static view model that registers its rule in the constructor, for a subclass that overrides <see cref="ViewModelBase.HasErrors"/>.
+/// A static view model that registers its rule in the constructor. A subclass of it overrides <see cref="ViewModelBase.HasErrors"/>.
 /// </summary>
 type internal RuleBaseVm(model: Validity) as vm =
   inherit ViewModelBase<Validity, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
@@ -1588,29 +1590,43 @@ module EntityValidation =
 
 
   /// <summary>
-  /// <see cref="INotifyDataErrorInfo.ErrorsChanged"/> with an empty name announces errors of the whole object.
-  /// <see cref="INotifyPropertyChanged.PropertyChanged"/> with an empty name would say that all properties changed.
+  /// After <see cref="INotifyDataErrorInfo.ErrorsChanged"/> with an empty name a view reads the errors of the whole model again,
+  /// so every change of them must raise it. <see cref="INotifyDataErrorInfo.HasErrors"/> only says whether there are errors,
+  /// so one error in place of another must not raise <see cref="INotifyPropertyChanged.PropertyChanged"/> for it.
   /// </summary>
   [<Fact>]
-  let ``when the errors change, must trigger EC for the empty name and PC on HasErrors once per change, and never PC for the empty name`` () =
+  let ``when the errors change, must trigger EC for the empty name, and PC on HasErrors only when they appear or are gone`` () =
+    let vm = RuleBaseVm Valid
+    let announcedErrors = entityErrorsAnnouncements vm
+    let announcedHasErrors = hasErrorsAnnouncements vm
+
+    vm.UpdateModel (Invalid "wrong")
+    vm.UpdateModel (Invalid "still wrong") // another error
+    vm.UpdateModel (Invalid "still wrong") // the same error
+    vm.UpdateModel Valid
+
+    Assert.Equal<string list> ([ [ "wrong" ]; [ "still wrong" ]; [] ], announcedErrors)
+    Assert.Equal<bool> ([ true; false ], announcedHasErrors)
+
+
+  /// <summary>
+  /// <see cref="INotifyPropertyChanged.PropertyChanged"/> with an empty name tells a view that all properties changed,
+  /// and the view reads all of them again. The entity-level validation is a binding with an empty name,
+  /// so an update must not raise the event for it, although it does for the binding of a property.
+  /// </summary>
+  [<Fact>]
+  let ``when the model is updated, must never trigger PC for the empty name`` () =
     let vm = PeriodVm { Start = 1; End = 2 }
+    vm.Start |> ignore // the first read registers the binding of the property
     let events = EventCounter vm
 
-    vm.UpdateModel { Start = 3; End = 2 } // errors appear
+    // The start changes in each update
+    vm.UpdateModel { Start = 3; End = 2 }
+    vm.UpdateModel { Start = 1; End = 5 }
+    vm.UpdateModel { Start = 7; End = 7 }
 
-    test <@ events.NumEcTriggersFor "" = 1 @>
-    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
-
-    vm.UpdateModel { Start = 4; End = 2 } // the same errors, so nothing new to announce
-
-    test <@ events.NumEcTriggersFor "" = 1 @>
-    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
-
-    vm.UpdateModel { Start = 1; End = 2 } // errors gone
-
-    test <@ events.NumEcTriggersFor "" = 2 @>
-    test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
     test <@ events.NumPcTriggersFor "" = 0 @>
+    test <@ events.NumPcTriggersFor "Start" = 3 @>
 
 
   /// <summary>
@@ -1620,15 +1636,12 @@ module EntityValidation =
   [<Fact>]
   let ``when the errors are there from the start, must trigger PC on HasErrors only when they are gone`` () =
     let vm = PeriodVm { Start = 2; End = 1 }
-    let events = EventCounter vm
+    let announced = hasErrorsAnnouncements vm
 
     vm.UpdateModel { Start = 3; End = 1 } // the same errors
+    vm.UpdateModel { Start = 1; End = 2 } // no errors
 
-    test <@ events.NumPcTriggersFor "HasErrors" = 0 @>
-
-    vm.UpdateModel { Start = 1; End = 2 } // errors gone
-
-    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+    Assert.Equal<bool> ([ false ], announced)
 
 
   /// <summary>
@@ -1636,7 +1649,7 @@ module EntityValidation =
   /// so a call of its override of <see cref="ViewModelBase.HasErrors"/> from there fails.
   /// </summary>
   [<Fact>]
-  let ``when the constructor of a base class registers it, an override of HasErrors must not be read there`` () =
+  let ``when the constructor of a base class registers the validation, an override of HasErrors must not be read there`` () =
     let vm = DerivedRuleVm Valid // the override would throw if the base class read it
     let events = EventCounter vm
     let vm' = vm :> INotifyDataErrorInfo
@@ -1652,7 +1665,7 @@ module EntityValidation =
   /// The errors of the whole model have one name, the empty one. A view model therefore has one such validation,
   /// and all rules go into one function.
   [<Fact>]
-  let ``when it is registered twice, must fail and name the reason`` () =
+  let ``when the validation is registered twice, must fail and name the reason`` () =
     let vm = PeriodVm { Start = 1; End = 2 }
 
     raisesWith<InvalidOperationException> <@ vm.AddAgain () @> (fun e -> <@ e.Message.Contains "already has entity-level validation" @>)
