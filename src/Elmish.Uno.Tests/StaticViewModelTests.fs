@@ -209,32 +209,30 @@ type internal GrandparentVm(args: ViewModelArgs<Validity, string>) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
-/// A static view model with a rule across both numbers of its model, registered in the constructor.
-type internal PairVm(model: int * int) as vm =
-  inherit ViewModelBase<int * int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+/// A static view model with a rule across both ends of its period, registered in the constructor.
+type internal PeriodVm(model: Period) as vm =
+  inherit ViewModelBase<Period, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
 
-  do vm.AddEntityValidation PairVm.ErrorsOf
+  do vm.AddEntityValidation Period.errors
 
-  static member ErrorsOf (a: int, b: int) = if a > b then [ "a must not exceed b" ] else []
-
-  member vm.AddAgain () = vm.AddEntityValidation PairVm.ErrorsOf
+  member vm.AddAgain () = vm.AddEntityValidation Period.errors
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
 /// <summary>
 /// A static view model that registers its rule in the constructor, for a subclass that overrides <see cref="ViewModelBase.HasErrors"/>.
 /// </summary>
-type internal RuleBaseVm(model: int) as vm =
-  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+type internal RuleBaseVm(model: Validity) as vm =
+  inherit ViewModelBase<Validity, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
 
-  do vm.AddEntityValidation (fun m -> if m < 0 then [ "must not be negative" ] else [])
+  do vm.AddEntityValidation Validity.errors
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
 /// <summary>
 /// A subclass whose override of <see cref="ViewModelBase.HasErrors"/> reads a field, which is not set yet while the base class is being constructed.
 /// </summary>
-type internal DerivedRuleVm(model: int) =
+type internal DerivedRuleVm(model: Validity) =
   inherit RuleBaseVm(model)
 
   let forced = ref false
@@ -1575,14 +1573,14 @@ module EntityValidation =
   /// </summary>
   [<Fact>]
   let ``when registered in the constructor, GetErrors must return the entity-level errors for null and for an empty name`` () =
-    let vm = PairVm((2, 1))
+    let vm = PeriodVm { Start = 2; End = 1 }
     let vm' = vm :> INotifyDataErrorInfo
 
     test <@ vm'.HasErrors @>
-    test <@ errorsOf vm' null = [ "a must not exceed b" ] @>
-    test <@ errorsOf vm' "" = [ "a must not exceed b" ] @>
+    test <@ errorsOf vm' null = [ "the start must not be later than the end" ] @>
+    test <@ errorsOf vm' "" = [ "the start must not be later than the end" ] @>
 
-    vm.UpdateModel (1, 2)
+    vm.UpdateModel { Start = 1; End = 2 }
 
     test <@ vm'.HasErrors = false @>
     test <@ errorsOf vm' null = [] @>
@@ -1595,20 +1593,20 @@ module EntityValidation =
   /// </summary>
   [<Fact>]
   let ``when the errors change, must trigger EC for the empty name and PC on HasErrors once per change, and never PC for the empty name`` () =
-    let vm = PairVm((1, 2))
+    let vm = PeriodVm { Start = 1; End = 2 }
     let events = EventCounter vm
 
-    vm.UpdateModel (3, 2) // errors appear
+    vm.UpdateModel { Start = 3; End = 2 } // errors appear
 
     test <@ events.NumEcTriggersFor "" = 1 @>
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
-    vm.UpdateModel (4, 2) // the same errors
+    vm.UpdateModel { Start = 4; End = 2 } // the same errors, so nothing new to announce
 
     test <@ events.NumEcTriggersFor "" = 1 @>
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
-    vm.UpdateModel (1, 2) // errors gone
+    vm.UpdateModel { Start = 1; End = 2 } // errors gone
 
     test <@ events.NumEcTriggersFor "" = 2 @>
     test <@ events.NumPcTriggersFor "HasErrors" = 2 @>
@@ -1621,14 +1619,14 @@ module EntityValidation =
   /// </summary>
   [<Fact>]
   let ``when the errors are there from the start, must trigger PC on HasErrors only when they are gone`` () =
-    let vm = PairVm((2, 1))
+    let vm = PeriodVm { Start = 2; End = 1 }
     let events = EventCounter vm
 
-    vm.UpdateModel (3, 1) // the same errors
+    vm.UpdateModel { Start = 3; End = 1 } // the same errors
 
     test <@ events.NumPcTriggersFor "HasErrors" = 0 @>
 
-    vm.UpdateModel (1, 2)
+    vm.UpdateModel { Start = 1; End = 2 } // errors gone
 
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
 
@@ -1639,13 +1637,13 @@ module EntityValidation =
   /// </summary>
   [<Fact>]
   let ``when the constructor of a base class registers it, an override of HasErrors must not be read there`` () =
-    let vm = DerivedRuleVm 1 // the override would throw if the base class read it
+    let vm = DerivedRuleVm Valid // the override would throw if the base class read it
     let events = EventCounter vm
     let vm' = vm :> INotifyDataErrorInfo
 
     test <@ vm'.HasErrors = false @>
 
-    vm.UpdateModel -1
+    vm.UpdateModel (Invalid "wrong")
 
     test <@ vm'.HasErrors @>
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
@@ -1655,6 +1653,6 @@ module EntityValidation =
   /// and all rules go into one function.
   [<Fact>]
   let ``when it is registered twice, must fail and name the reason`` () =
-    let vm = PairVm((1, 2))
+    let vm = PeriodVm { Start = 1; End = 2 }
 
     raisesWith<exn> <@ vm.AddAgain () @> (fun e -> <@ e.Message.Contains "already has entity-level validation" @>)

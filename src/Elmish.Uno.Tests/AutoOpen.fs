@@ -108,6 +108,19 @@ module Validity =
 type internal ValidityPair = { First: Validity; Second: Validity }
 
 
+/// The model of a view model in the tests of entity-level errors: a period whose start must not be later than its end
+type Period =
+  { Start: int
+    End: int }
+
+
+module Period =
+
+  /// The errors of a period, as the entity-level validation returns them
+  let errors period =
+    if period.Start > period.End then [ "the start must not be later than the end" ] else []
+
+
 /// The values of HasErrors that a listener reads, one for each PropertyChanged of it.
 /// Subscribe before other listeners: they can change the value while they handle the event.
 let internal hasErrorsAnnouncements (vm: obj) =

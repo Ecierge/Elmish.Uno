@@ -861,9 +861,7 @@ module TwoWayValidate =
 
 module EntityValidation =
 
-  // The model is a pair of numbers, and the rule is across both of them
-  let private validate (a: int, b: int) = if a > b then [ "a must not exceed b" ] else []
-  let private entityBinding : Binding<int * int, obj> = Binding.entityValidation validate
+  let private entityBinding : Binding<Period, obj> = Binding.entityValidation Period.errors
 
   let private errorsOf (vm: INotifyDataErrorInfo) (name: string | null) =
     vm.GetErrors name |> Seq.cast<string> |> Seq.toList
@@ -874,13 +872,13 @@ module EntityValidation =
   /// </summary>
   [<Fact>]
   let ``GetErrors must return the entity-level errors for null and for an empty name`` () =
-    let vm = TestVm((2, 1), entityBinding)
+    let vm = TestVm({ Start = 2; End = 1 }, entityBinding)
     let vm' = vm :> INotifyDataErrorInfo
 
-    test <@ errorsOf vm' null = [ "a must not exceed b" ] @>
-    test <@ errorsOf vm' "" = [ "a must not exceed b" ] @>
+    test <@ errorsOf vm' null = [ "the start must not be later than the end" ] @>
+    test <@ errorsOf vm' "" = [ "the start must not be later than the end" ] @>
 
-    vm.UpdateModel (1, 2)
+    vm.UpdateModel { Start = 1; End = 2 }
 
     test <@ errorsOf vm' null = [] @>
     test <@ errorsOf vm' "" = [] @>
@@ -889,7 +887,7 @@ module EntityValidation =
   /// A listener reads the first values when it subscribes, so errors of the initial model are not a change.
   [<Fact>]
   let ``when the model has errors from the start, HasErrors must be true without triggering PC or EC`` () =
-    let vm = TestVm((2, 1), entityBinding)
+    let vm = TestVm({ Start = 2; End = 1 }, entityBinding)
 
     test <@ (vm :> INotifyDataErrorInfo).HasErrors @>
     test <@ vm.NumPcTriggersFor "HasErrors" = 0 @>
@@ -899,17 +897,17 @@ module EntityValidation =
   /// A control reads the errors again on every notification, so an update that leaves them as they were raises none.
   [<Fact>]
   let ``when the errors change, must trigger EC for the empty name once per change`` () =
-    let vm = TestVm((1, 2), entityBinding)
+    let vm = TestVm({ Start = 1; End = 2 }, entityBinding)
 
-    vm.UpdateModel (3, 2) // errors appear
-
-    test <@ vm.NumEcTriggersFor "" = 1 @>
-
-    vm.UpdateModel (4, 2) // the same errors
+    vm.UpdateModel { Start = 3; End = 2 } // errors appear
 
     test <@ vm.NumEcTriggersFor "" = 1 @>
 
-    vm.UpdateModel (1, 2) // errors gone
+    vm.UpdateModel { Start = 4; End = 2 } // the same errors
+
+    test <@ vm.NumEcTriggersFor "" = 1 @>
+
+    vm.UpdateModel { Start = 1; End = 2 } // errors gone
 
     test <@ vm.NumEcTriggersFor "" = 2 @>
 
@@ -920,21 +918,21 @@ module EntityValidation =
   /// </summary>
   [<Fact>]
   let ``HasErrors must include the entity-level errors and trigger PC once per change`` () =
-    let vm = TestVm((1, 2), entityBinding)
+    let vm = TestVm({ Start = 1; End = 2 }, entityBinding)
     let vm' = vm :> INotifyDataErrorInfo
 
     test <@ vm'.HasErrors = false @>
 
-    vm.UpdateModel (3, 2)
+    vm.UpdateModel { Start = 3; End = 2 } // errors appear
 
     test <@ vm'.HasErrors @>
     test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
 
-    vm.UpdateModel (4, 2) // the same errors
+    vm.UpdateModel { Start = 4; End = 2 } // the same errors
 
     test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
 
-    vm.UpdateModel (1, 2)
+    vm.UpdateModel { Start = 1; End = 2 } // errors gone
 
     test <@ vm'.HasErrors = false @>
     test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
@@ -944,40 +942,45 @@ module EntityValidation =
   /// while the other bindings raise theirs as usual.
   [<Fact>]
   let ``must never trigger PC for the empty name, because it means that all properties changed`` () =
-    let vm = TestVm((1, 2), [ oneWay fst "A"; entityBinding ])
+    let vm = TestVm({ Start = 1; End = 2 }, [ oneWay (fun (period: Period) -> period.Start) "Start"; entityBinding ])
 
-    vm.UpdateModel (3, 2)
-    vm.UpdateModel (1, 5)
-    vm.UpdateModel (7, 7)
+    // The start changes in each update
+    vm.UpdateModel { Start = 3; End = 2 }
+    vm.UpdateModel { Start = 1; End = 5 }
+    vm.UpdateModel { Start = 7; End = 7 }
 
     test <@ vm.NumPcTriggersFor "" = 0 @>
-    test <@ vm.NumPcTriggersFor "A" = 3 @>
+    test <@ vm.NumPcTriggersFor "Start" = 3 @>
 
 
   /// A control that shows the errors of one property must not show the errors of the whole model, and the other way round.
   [<Fact>]
   let ``entity-level errors and the errors of a property must not mix`` () =
     let propertyBinding =
-      twoWayValidate "A" fst (fun _ _ -> "" :> obj) (fun (a, _) -> if a < 0 then ValueSome "a must not be negative" else ValueNone)
-    let vm = TestVm((-1, -2), [ propertyBinding; entityBinding ])
+      twoWayValidate
+        "Start"
+        (fun (period: Period) -> period.Start)
+        (fun _ _ -> "" :> obj)
+        (fun period -> if period.Start < 0 then ValueSome "the start must not be negative" else ValueNone)
+    let vm = TestVm({ Start = -1; End = -2 }, [ propertyBinding; entityBinding ]) // both have errors
     let vm' = vm :> INotifyDataErrorInfo
 
-    test <@ errorsOf vm' "A" = [ "a must not be negative" ] @>
-    test <@ errorsOf vm' null = [ "a must not exceed b" ] @>
+    test <@ errorsOf vm' "Start" = [ "the start must not be negative" ] @>
+    test <@ errorsOf vm' null = [ "the start must not be later than the end" ] @>
 
-    vm.UpdateModel (-1, 1) // only the property has errors
+    vm.UpdateModel { Start = -1; End = 1 } // only the property has errors
 
     test <@ vm'.HasErrors @>
-    test <@ errorsOf vm' "A" = [ "a must not be negative" ] @>
+    test <@ errorsOf vm' "Start" = [ "the start must not be negative" ] @>
     test <@ errorsOf vm' null = [] @>
 
-    vm.UpdateModel (1, 0) // only the model has errors
+    vm.UpdateModel { Start = 1; End = 0 } // only the period has errors
 
     test <@ vm'.HasErrors @>
-    test <@ errorsOf vm' "A" = [] @>
-    test <@ errorsOf vm' null = [ "a must not exceed b" ] @>
+    test <@ errorsOf vm' "Start" = [] @>
+    test <@ errorsOf vm' null = [ "the start must not be later than the end" ] @>
 
-    vm.UpdateModel (0, 1)
+    vm.UpdateModel { Start = 0; End = 1 }
 
     test <@ vm'.HasErrors = false @>
 
