@@ -378,6 +378,25 @@ type internal KeptChildParentVm(args: ViewModelArgs<Validity, string>, child: Ke
 
   member vm.Child = vm.Get (Binding.SubModelT.req (fun _ -> child) "Child" |> Binding.addSubModelErrors)
 
+/// <summary>
+/// A static view model whose predicate of counted errors reads a validated binding of its own while the model is invalid,
+/// so evaluating the predicate can register that binding.
+/// </summary>
+type internal PredicateReadingVm(args: ViewModelArgs<Validity, string>) =
+  inherit ViewModelBase<Validity, string>(args)
+
+  member vm.Own = vm.Get (Binding.OneWayT.id "Own" |> Binding.addValidation Validity.errors)
+
+  member vm.Child =
+    vm.Get (
+      Binding.SubModelT.req ChildVm "Child"
+      |> Binding.addSubModelErrorsWhen (fun model ->
+        if model <> Valid then
+          vm.Own |> ignore
+        true))
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
 [<AutoOpen>]
 module Helpers =
 
@@ -1320,6 +1339,30 @@ module SubModelErrors =
 
     test <@ hasErrors parent = false @>
     Assert.Equal<bool> ([ false ], announced)
+
+
+  /// The predicate of counted errors is the code of the application, and it can read a property for the first time.
+  /// The parent must keep the binding that this read registers.
+  [<Fact>]
+  let ``when the predicate of counted errors reads a property while the child is registered, the parent must keep its errors`` () =
+    let parent = PredicateReadingVm(args (Invalid "wrong"))
+
+    parent.Child |> ignore // evaluates the predicate, and that registers Own
+
+    test <@ hasErrors parent @>
+    Assert.Equal<string> ([ "wrong" ], (parent :> INotifyDataErrorInfo).GetErrors "Own" |> Seq.cast<string>)
+
+
+  /// The predicate is evaluated on each update too, and a read in it can register a binding then.
+  [<Fact>]
+  let ``when the predicate of counted errors reads a property during an update, the parent must keep its errors`` () =
+    let parent = PredicateReadingVm(args Valid)
+    parent.Child |> ignore // the predicate does not read Own while the model is valid
+
+    parent.UpdateModel (Invalid "wrong")
+
+    test <@ hasErrors parent @>
+    Assert.Equal<string> ([ "wrong" ], (parent :> INotifyDataErrorInfo).GetErrors "Own" |> Seq.cast<string>)
 
 
   /// The factory can hand out one view model again and again, for example one that the application keeps.
