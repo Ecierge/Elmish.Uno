@@ -1655,4 +1655,4 @@ module EntityValidation =
   let ``when it is registered twice, must fail and name the reason`` () =
     let vm = PeriodVm { Start = 1; End = 2 }
 
-    raisesWith<exn> <@ vm.AddAgain () @> (fun e -> <@ e.Message.Contains "already has entity-level validation" @>)
+    raisesWith<InvalidOperationException> <@ vm.AddAgain () @> (fun e -> <@ e.Message.Contains "already has entity-level validation" @>)

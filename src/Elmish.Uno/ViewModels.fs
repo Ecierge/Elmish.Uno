@@ -648,7 +648,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   member vm.AddEntityValidation (validate: 'model -> string list) : unit =
     if helper.Bindings.ContainsKey "" then
       log.LogError("[{BindingNameChain}] AddEntityValidation FAILED: The view model already has entity-level validation, put all rules into one function", nameChain)
-      failwithf $"[%s{nameChain}] AddEntityValidation FAILED: The view model already has entity-level validation"
+      invalidOp $"[%s{nameChain}] AddEntityValidation FAILED: The view model already has entity-level validation"
     vm.Get<objnull>(createBinding (BindingData.entityValidation validate) "") |> ignore
 
   abstract HasErrors : bool
