@@ -165,6 +165,8 @@ module internal ViewModelHelper =
       ErrorsChanged = DelegateEvent<EventHandler<DataErrorsChangedEventArgs>>()
     }
     evaluateCounts args.initialModel childChecks
+    // A read can make a child create a validated binding that the read passed already, so it is read a second time
+    helper.HasErrors |> ignore
     // The initial value is what a listener reads on subscribing, so it is not a change
     helper.HasErrorsAnnounced.Value <- helper.HasErrors
     helper
@@ -222,6 +224,15 @@ module internal ViewModelHelper =
       | ErrorsChanged name -> raiseErrorsChanged name
       | PropertyChanged name -> raisePropertyChanged helper name
       | CanExecuteChanged (name, cmd) -> raiseCanExecuteChanged (name, cmd))
+
+  /// <summary>
+  /// The value of <see cref="ViewModelHelper.HasErrors"/>, or of its override, for a comparison with the last announced one.
+  /// A read can make a child create a validated binding after the read passed that child, so a value that differs
+  /// from the announced one is read again, and the second read has that binding. An equal value is read once.
+  /// </summary>
+  let inline currentHasErrors ([<InlineIfLambda>] readHasErrors: unit -> bool) helper =
+    let hasErrors = readHasErrors ()
+    if hasErrors = helper.HasErrorsAnnounced.Value then hasErrors else readHasErrors ()
 
   /// <summary>
   /// Records that <see cref="INotifyPropertyChanged.PropertyChanged"/> is about to announce the given value of <see cref="ViewModelHelper.HasErrors"/>.
@@ -323,8 +334,11 @@ type DynamicViewModel<'model, 'msg when 'model : not null and 'msg : not null>
       validationErrors
       childChecks
 
+  let raiseHasErrorsIfChanged () =
+    ViewModelHelper.raiseHasErrorsIfChanged (ViewModelHelper.currentHasErrors (fun () -> helper.HasErrors) helper) helper
+
   do
-    childErrors.OnChanged <- fun () -> ViewModelHelper.raiseHasErrorsIfChanged helper.HasErrors helper
+    childErrors.OnChanged <- raiseHasErrorsIfChanged
     childErrors.Suspended <- false
 
   member internal _.Bindings = bindings
@@ -343,7 +357,7 @@ type DynamicViewModel<'model, 'msg when 'model : not null and 'msg : not null>
         ViewModelHelper.raiseEvents eventsToRaise helper
         // Not suspended any more: a listener of the announcement can make a child change, and the parent must hear that
         childErrors.Suspended <- false
-        ViewModelHelper.raiseHasErrorsIfChanged helper.HasErrors helper
+        raiseHasErrorsIfChanged ()
       finally
         childErrors.Suspended <- false
 
@@ -523,7 +537,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   // Children tell the parent about HasErrors changes through this. The property, not the helper, because a subclass can override HasErrors
   let childErrors = ChildErrorsListener(suspended = false)
 
-  do childErrors.OnChanged <- fun () -> ViewModelHelper.raiseHasErrorsIfChanged this.HasErrors helper
+  do childErrors.OnChanged <- fun () -> ViewModelHelper.raiseHasErrorsIfChanged (this.CurrentHasErrors ()) helper
 
   let initializeBinding initializedBindings binding =
     Initialize(loggingArgs, binding.Name, ViewModelHelper.getFunctionsForSubModelSelectedItem loggingArgs initializedBindings, childErrors.Notify)
@@ -538,7 +552,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
     if isHasErrors || String.IsNullOrEmpty name then
       let announcementsCountBefore = helper.HasErrorsAnnouncementsCount.Value
       // An override can register a binding on this read, and the registration announces the value
-      let hasErrors = vm.HasErrors
+      let hasErrors = vm.CurrentHasErrors ()
       // A moved counter means that the read raised PropertyChanged for HasErrors already, so a notification of
       // that name would repeat it. The empty name is raised anyway: it stands for all properties, and the read
       // raised only HasErrors
@@ -574,7 +588,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
                 match errors with
                 | ValueSome errors when not errors.Value.IsEmpty -> ViewModelHelper.raiseEvents [ErrorsChanged name] helper
                 | _ -> ()
-                ViewModelHelper.raiseHasErrorsIfChanged vm.HasErrors helper
+                ViewModelHelper.raiseHasErrorsIfChanged (vm.CurrentHasErrors ()) helper
                 return vmBinding
           }
           return Get(nameChain).Recursive(helper.Model, vmBinding)
@@ -627,12 +641,18 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   default _.HasErrors = helper.HasErrors
   member _.GetErrors name = helper.GetErrors name
 
+  /// <summary>
+  /// <see cref="HasErrors"/> for a comparison with the last announced value, read as <see cref="ViewModelHelper.currentHasErrors"/> says
+  /// </summary>
+  member private vm.CurrentHasErrors () =
+    ViewModelHelper.currentHasErrors (fun () -> vm.HasErrors) helper
+
   interface IViewModel<'model, 'msg> with
     member _.CurrentModel = helper.Model
 
     member vm.UpdateModel(newModel: 'model) =
       // A subclass can override HasErrors, so read the property and not the helper
-      let hadErrors = vm.HasErrors
+      let hadErrors = vm.CurrentHasErrors ()
       let announcementsCountBefore = helper.HasErrorsAnnouncementsCount.Value
       // The children are updated here, and the end announces the change of HasErrors that their updates cause
       childErrors.Suspended <- true
@@ -646,7 +666,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
         ViewModelHelper.raiseEvents eventsToRaise helper
         // Not suspended any more: a listener of the announcement can make a child change, and the parent must hear that
         childErrors.Suspended <- false
-        ViewModelHelper.raiseHasErrorsAfterUpdate hadErrors announcementsCountBefore vm.HasErrors helper
+        ViewModelHelper.raiseHasErrorsAfterUpdate hadErrors announcementsCountBefore (vm.CurrentHasErrors ()) helper
       finally
         childErrors.Suspended <- false
 

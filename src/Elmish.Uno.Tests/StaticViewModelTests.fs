@@ -315,6 +315,30 @@ type internal OwnChildParentVm(args: ViewModelArgs<Validity, string>) =
 
   member vm.Child = vm.Get (Binding.SubModelT.req OwnChildVm "Child" |> Binding.addSubModelErrors)
 
+/// <summary>
+/// A static child view model whose override of <see cref="ViewModelBase.HasErrors"/> reads a validated binding of another child,
+/// so reading its errors can change the errors of that one.
+/// </summary>
+type internal ReadingChildVm(args: ViewModelArgs<Validity, string>, sibling: unit -> ChildVm) =
+  inherit ViewModelBase<Validity, string>(args)
+
+  override _.HasErrors =
+    (sibling ()).Value |> ignore
+    base.HasErrors
+
+/// <summary>
+/// A static view model with two children that count in <see cref="ViewModelBase.HasErrors"/>, and the second one reads the first.
+/// </summary>
+type internal SiblingsVm(args: ViewModelArgs<Validity, string>) =
+  inherit ViewModelBase<Validity, string>(args)
+
+  member vm.First = vm.Get (Binding.SubModelT.req ChildVm "First" |> Binding.addSubModelErrors)
+
+  member vm.Second =
+    vm.Get (
+      Binding.SubModelT.req (fun childArgs -> ReadingChildVm(childArgs, fun () -> vm.First)) "Second"
+      |> Binding.addSubModelErrors)
+
 [<AutoOpen>]
 module Helpers =
 
@@ -1213,3 +1237,47 @@ module SubModelErrors =
 
     test <@ hasErrors parent = false @>
     Assert.Equal<bool> ([ true; false ], announced)
+
+
+  /// Reading the errors of one child can make another child validate for the first time, after the parent asked that one.
+  /// The parent must not keep the value that it got then, or it announces no change when the errors are gone.
+  [<Fact>]
+  let ``when a child makes its sibling validate while the parent reads HasErrors, the parent must trigger PC on HasErrors once per change`` () =
+    let parent = SiblingsVm(args (Invalid "wrong"))
+    parent.First |> ignore // no errors yet: the child validates only once its binding is registered
+    let announced = hasErrorsAnnouncements parent
+
+    parent.Second |> ignore // registers the second child, and reading its errors reads the first one
+
+    test <@ hasErrors parent @>
+
+    IViewModel.updateModel (parent.First, Valid)
+
+    test <@ hasErrors parent = false @>
+    Assert.Equal<bool> ([ true; false ], announced)
+
+
+  /// <summary>
+  /// A <see cref="DynamicViewModel"/> reads the errors of its children while it is constructed, and does not hear them then.
+  /// It must not record the value that the first read got.
+  /// </summary>
+  [<Fact>]
+  let ``DynamicViewModel: when a child makes its sibling validate while the parent is constructed, it must trigger PC on HasErrors when the errors are gone`` () =
+    let first = ref ValueNone
+    let createFirst (childArgs: ViewModelArgs<Validity, string>) =
+      let child = ChildVm childArgs
+      first.Value <- ValueSome child
+      child
+    let createSecond childArgs = ReadingChildVm(childArgs, fun () -> first.Value |> ValueOption.get)
+    let bindings =
+      [ Binding.SubModelT.req createFirst "First" |> Binding.addSubModelErrors |> Binding.boxT
+        Binding.SubModelT.req createSecond "Second" |> Binding.addSubModelErrors |> Binding.boxT ]
+    let parent = DynamicViewModel<Validity, string>(args (Invalid "wrong"), bindings)
+    let announced = hasErrorsAnnouncements parent
+
+    test <@ hasErrors parent @>
+
+    IViewModel.updateModel (parent, Valid)
+
+    test <@ hasErrors parent = false @>
+    Assert.Equal<bool> ([ false ], announced)
