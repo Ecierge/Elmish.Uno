@@ -24,6 +24,7 @@
     <Compile Include="DynamicViewModelTests.fs" />
     <Compile Include="StaticViewModelTests.fs" />
     <Compile Include="BindingTests.fs" />
+    <Compile Include="UnoProgramTests.fs" />
     <Compile Include="UtilsTests.fs" />
   </ItemGroup>
 
