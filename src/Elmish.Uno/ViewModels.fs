@@ -122,7 +122,7 @@ type internal ViewModelHelper<'model, 'msg> =
       j < checks.Length
 
   member x.GetErrors name =
-    let name = name |> Option.ofObj |> Option.defaultValue "<null>"
+    let name = name |> ValueOption.ofObj |> ValueOption.defaultValue "<null>" // entity-level errors are being requested when given null or ""  https://docs.microsoft.com/en-us/dotnet/api/system.componentmodel.inotifydataerrorinfo.geterrors#:~:text=null%20or%20Empty%2C%20to%20retrieve%20entity-level%20errors
     x.LoggingArgs.log.LogTrace("[{BindingNameChain}] GetErrors {BindingName}", x.LoggingArgs.nameChain, name)
     x.ValidationErrors
     |> IReadOnlyDictionary.tryFind name
