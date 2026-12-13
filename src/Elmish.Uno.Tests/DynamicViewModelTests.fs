@@ -16,6 +16,7 @@ open Hedgehog.Xunit
 open Swensen.Unquote
 
 open Elmish.Uno
+open Microsoft.Extensions.Logging
 open Microsoft.UI.Xaml.Data
 
 
@@ -1236,20 +1237,6 @@ module SubModelSeq =
 
 
 
-/// Collects the messages of the errors that a view model logs.
-type internal ErrorLogger() =
-  let errors = ResizeArray<string>()
-
-  member _.Errors = errors
-
-  interface Microsoft.Extensions.Logging.ILogger with
-    member _.BeginScope<'TState when 'TState : not null>(_state: 'TState) : IDisposable | null = null
-    member _.IsEnabled _ = true
-    member _.Log<'TState>(logLevel, _eventId, state: 'TState, ex: exn | null, formatter: Func<'TState, exn | null, string>) =
-      if logLevel = Microsoft.Extensions.Logging.LogLevel.Error then
-        errors.Add (formatter.Invoke (state, ex))
-
-
 module SubModelErrors =
 
   // A child has errors while its model is negative
@@ -1605,7 +1592,7 @@ module SubModelSelectedItem =
       { LoggingViewModelArgs.none
         with
           log =
-            { new Microsoft.Extensions.Logging.ILogger
+            { new ILogger
               with
                 member _.BeginScope _ = { new IDisposable with member _.Dispose() = () }
                 member _.IsEnabled _ = true

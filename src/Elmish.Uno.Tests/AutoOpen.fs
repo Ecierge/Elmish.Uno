@@ -1,6 +1,9 @@
 ﻿[<AutoOpen>]
 module AutoOpen
 
+open System
+
+open Microsoft.Extensions.Logging
 open Hedgehog.FSharp
 
 open Elmish.Uno
@@ -58,10 +61,24 @@ type InvokeTester3<'a, 'b, 'c, 'd>(f: 'a -> 'b -> 'c -> 'd) =
 /// an application collects all the time, so what is measured must not rely on them.
 let allocatedBytes (action: unit -> unit) =
   action ()
-  System.GC.Collect ()
-  let before = System.GC.GetAllocatedBytesForCurrentThread ()
+  GC.Collect ()
+  let before = GC.GetAllocatedBytesForCurrentThread ()
   action ()
-  System.GC.GetAllocatedBytesForCurrentThread () - before
+  GC.GetAllocatedBytesForCurrentThread () - before
+
+
+/// Collects the messages of the errors that a view model logs.
+type internal ErrorLogger() =
+  let errors = ResizeArray<string>()
+
+  member _.Errors = errors
+
+  interface ILogger with
+    member _.BeginScope<'TState when 'TState : not null>(_state: 'TState) : IDisposable | null = null
+    member _.IsEnabled _ = true
+    member _.Log<'TState>(logLevel, _eventId, state: 'TState, ex: exn | null, formatter: Func<'TState, exn | null, string>) =
+      if logLevel = LogLevel.Error then
+        errors.Add (formatter.Invoke (state, ex))
 
 
 /// The model of a view model in the tests of errors

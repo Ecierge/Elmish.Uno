@@ -1,6 +1,7 @@
 ﻿module Elmish.Uno.Tests.StaticViewModelTests
 
 open System
+open System.Collections
 open System.Collections.Concurrent
 open System.Collections.Generic
 open System.Collections.ObjectModel
@@ -307,7 +308,7 @@ type internal OwnChildVm(args: ViewModelArgs<int, string>) =
     [<CLIEvent>]
     member _.ErrorsChanged = errorsChanged.Publish
     member _.HasErrors = not errors.IsEmpty
-    member _.GetErrors _ = errors :> System.Collections.IEnumerable
+    member _.GetErrors _ = errors :> IEnumerable
 
 /// <summary>
 /// A static view model whose child is not a <see cref="ViewModelBase"/>, and the errors of the child count in <see cref="ViewModelBase.HasErrors"/>.
@@ -1102,7 +1103,7 @@ module SubModelErrors =
   /// Reading a lazy sequence can create view models that nothing else sees, so the parent does not read it and says why in the log.
   [<Fact>]
   let ``SubModelT.seq: a lazy sequence must not be read, and an error must be logged`` () =
-    let logger = Elmish.Uno.Tests.DynamicViewModelTests.ErrorLogger()
+    let logger = ErrorLogger()
     let created = ref 0
     let createChildren childArgs =
       Seq.init 2 (fun _ ->

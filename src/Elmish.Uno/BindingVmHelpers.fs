@@ -1,7 +1,10 @@
 ﻿module internal Elmish.Uno.BindingVmHelpers
 
 open System
+open System.Collections
+open System.Collections.Generic
 open System.Collections.Specialized
+open System.ComponentModel
 open Microsoft.Extensions.Logging
 open Microsoft.UI.Xaml
 open Microsoft.UI.Xaml.Controls
@@ -479,7 +482,7 @@ type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
   // GetGenericTypeDefinition allocates after every garbage collection, because its cache is held weakly
   let mutable otherType : objnull = null
 
-  let withConstantTimeIndex (vms: System.Collections.Generic.IReadOnlyList<obj>) : System.Collections.Generic.IReadOnlyList<obj> =
+  let withConstantTimeIndex (vms: IReadOnlyList<obj>) : IReadOnlyList<obj> =
     if obj.ReferenceEquals (vms, copiedList) then
       copy
     else
@@ -496,15 +499,15 @@ type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
 
   let isViewModelWithErrors (vm: obj) =
     match vm with
-    | :? System.ComponentModel.INotifyDataErrorInfo as errorInfo -> errorInfo.HasErrors
+    | :? INotifyDataErrorInfo as errorInfo -> errorInfo.HasErrors
     | _ -> false
 
   // A child is a view model, or the collection of view models that SubModelT.seq creates
   let hasErrors (child: 'vm) =
     match box child with
-    | :? System.ComponentModel.INotifyDataErrorInfo as errorInfo -> errorInfo.HasErrors
+    | :? INotifyDataErrorInfo as errorInfo -> errorInfo.HasErrors
     // Arrays, lists and ObservableCollection by index: an enumerator would allocate on every read of HasErrors
-    | :? System.Collections.Generic.IReadOnlyList<obj> as readOnlyList ->
+    | :? IReadOnlyList<obj> as readOnlyList ->
       let vms = withConstantTimeIndex readOnlyList
       let count = vms.Count
       let mutable i = 0
@@ -512,7 +515,7 @@ type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
         i <- i + 1
       i < count
     // Other collections have no index. A lazy sequence is not a collection and is not read, because reading it can create view models
-    | :? System.Collections.Generic.IReadOnlyCollection<obj> as vms -> Seq.exists isViewModelWithErrors vms
+    | :? IReadOnlyCollection<obj> as vms -> Seq.exists isViewModelWithErrors vms
     | _ -> false
 
   // Counts of a marker below a Lazy or AlterMsgStream layer takes the model of that layer
@@ -593,22 +596,22 @@ type SubModelErrorsSubscription(loggingArgs: LoggingViewModelArgs, name: string,
   // only ErrorsChanged. Hearing a change twice is harmless, because the parent announces a value once
   let listenTo (vm: obj) =
     match vm with
-    | :? System.ComponentModel.INotifyPropertyChanged as child ->
+    | :? INotifyPropertyChanged as child ->
       child.PropertyChanged.Add (fun args ->
         // An empty or null name means that all properties changed
         if String.IsNullOrEmpty args.PropertyName || args.PropertyName = "HasErrors" then
           onChildHasErrorsChanged ())
     | _ -> ()
     match vm with
-    | :? System.ComponentModel.INotifyDataErrorInfo as child -> child.ErrorsChanged.Add (fun _ -> onChildHasErrorsChanged ())
+    | :? INotifyDataErrorInfo as child -> child.ErrorsChanged.Add (fun _ -> onChildHasErrorsChanged ())
     | _ -> ()
 
   // A child is a view model, or the collection of view models that SubModelT.seq creates
   let subscribe (child: 'vm) : 'vm =
     match box child with
-    | :? System.ComponentModel.INotifyDataErrorInfo as vm -> listenTo vm
-    | :? System.Collections.Generic.IReadOnlyCollection<obj> as vms -> for vm in vms do listenTo vm
-    | :? System.Collections.IEnumerable ->
+    | :? INotifyDataErrorInfo as vm -> listenTo vm
+    | :? IReadOnlyCollection<obj> as vms -> for vm in vms do listenTo vm
+    | :? IEnumerable ->
       loggingArgs.log.LogError("[{BindingNameChain}] Binding {BindingName} is marked to count the errors of its child view models, but its factory returns a lazy sequence, which is not read. Return a collection such as an array or a list.", loggingArgs.nameChain, name)
     | _ -> ()
     child
