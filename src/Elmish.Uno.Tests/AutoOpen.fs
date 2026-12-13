@@ -132,6 +132,16 @@ let internal hasErrorsAnnouncements (vm: obj) =
   announced
 
 
+/// The entity-level errors that a listener reads, one list for each ErrorsChanged with an empty name.
+let internal entityErrorsAnnouncements (vm: obj) =
+  let errorInfo = vm :?> INotifyDataErrorInfo
+  let announced = ResizeArray<string list> ()
+  errorInfo.ErrorsChanged.Add (fun e ->
+    if e.PropertyName = "" then
+      announced.Add (errorInfo.GetErrors "" |> Seq.cast<string> |> Seq.toList))
+  announced
+
+
 /// The two sub-model bindings that show their child in a window of its own.
 type WindowKind =
   | Window = 0

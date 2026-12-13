@@ -868,80 +868,68 @@ module EntityValidation =
 
 
   /// <summary>
-  /// The same as for a <see cref="ViewModelBase"/>, with the validation added through <see cref="Binding.entityValidation"/>.
+  /// A caller asks <see cref="INotifyDataErrorInfo.GetErrors"/> for the errors of the whole object
+  /// with <see langword="null"/> or with an empty name, and both must work.
   /// </summary>
   [<Fact>]
   let ``GetErrors must return the entity-level errors for null and for an empty name`` () =
     let vm = TestVm({ Start = 2; End = 1 }, entityBinding)
     let vm' = vm :> INotifyDataErrorInfo
 
+    test <@ vm'.HasErrors @>
     test <@ errorsOf vm' null = [ "the start must not be later than the end" ] @>
     test <@ errorsOf vm' "" = [ "the start must not be later than the end" ] @>
 
     vm.UpdateModel { Start = 1; End = 2 }
 
+    test <@ vm'.HasErrors = false @>
     test <@ errorsOf vm' null = [] @>
     test <@ errorsOf vm' "" = [] @>
 
 
-  /// A listener reads the first values when it subscribes, so errors of the initial model are not a change.
+  /// <summary>
+  /// A listener reads the first value of <see cref="INotifyDataErrorInfo.HasErrors"/> when it subscribes,
+  /// so errors of the initial model are not a change.
+  /// </summary>
   [<Fact>]
-  let ``when the model has errors from the start, HasErrors must be true without triggering PC or EC`` () =
+  let ``when the errors are there from the start, must trigger PC on HasErrors only when they are gone`` () =
     let vm = TestVm({ Start = 2; End = 1 }, entityBinding)
+    let announced = hasErrorsAnnouncements vm
 
-    test <@ (vm :> INotifyDataErrorInfo).HasErrors @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 0 @>
-    test <@ vm.NumEcTriggersFor "" = 0 @>
+    vm.UpdateModel { Start = 3; End = 1 } // the same errors
+    vm.UpdateModel { Start = 1; End = 2 } // no errors
 
-
-  /// A control reads the errors again on every notification, so an update that leaves them as they were raises none.
-  [<Fact>]
-  let ``when the errors change, must trigger EC for the empty name once per change`` () =
-    let vm = TestVm({ Start = 1; End = 2 }, entityBinding)
-
-    vm.UpdateModel { Start = 3; End = 2 } // errors appear
-
-    test <@ vm.NumEcTriggersFor "" = 1 @>
-
-    vm.UpdateModel { Start = 4; End = 2 } // the same errors
-
-    test <@ vm.NumEcTriggersFor "" = 1 @>
-
-    vm.UpdateModel { Start = 1; End = 2 } // errors gone
-
-    test <@ vm.NumEcTriggersFor "" = 2 @>
+    Assert.Equal<bool> ([ false ], announced)
 
 
   /// <summary>
-  /// Errors of the whole model make a view model invalid like the errors of a property, so a Save button
-  /// that follows <see cref="INotifyDataErrorInfo.HasErrors"/> must see them.
+  /// After <see cref="INotifyDataErrorInfo.ErrorsChanged"/> with an empty name a view reads the errors of the whole model again,
+  /// so every change of them must raise it. <see cref="INotifyDataErrorInfo.HasErrors"/> only says whether there are errors,
+  /// so one error in place of another must not raise <see cref="INotifyPropertyChanged.PropertyChanged"/> for it.
   /// </summary>
   [<Fact>]
-  let ``HasErrors must include the entity-level errors and trigger PC once per change`` () =
-    let vm = TestVm({ Start = 1; End = 2 }, entityBinding)
-    let vm' = vm :> INotifyDataErrorInfo
+  let ``when the errors change, must trigger EC for the empty name, and PC on HasErrors only when they appear or are gone`` () =
+    let binding : Binding<Validity, obj> = Binding.entityValidation Validity.errors
+    let vm = TestVm(Valid, binding)
+    let announcedErrors = entityErrorsAnnouncements vm
+    let announcedHasErrors = hasErrorsAnnouncements vm
 
-    test <@ vm'.HasErrors = false @>
+    vm.UpdateModel (Invalid "wrong")
+    vm.UpdateModel (Invalid "still wrong") // another error
+    vm.UpdateModel (Invalid "still wrong") // the same error
+    vm.UpdateModel Valid
 
-    vm.UpdateModel { Start = 3; End = 2 } // errors appear
-
-    test <@ vm'.HasErrors @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
-
-    vm.UpdateModel { Start = 4; End = 2 } // the same errors
-
-    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
-
-    vm.UpdateModel { Start = 1; End = 2 } // errors gone
-
-    test <@ vm'.HasErrors = false @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
+    Assert.Equal<string list> ([ [ "wrong" ]; [ "still wrong" ]; [] ], announcedErrors)
+    Assert.Equal<bool> ([ true; false ], announcedHasErrors)
 
 
-  /// The validation is built on a binding with the empty name. That binding raises no property change,
-  /// while the other bindings raise theirs as usual.
+  /// <summary>
+  /// <see cref="INotifyPropertyChanged.PropertyChanged"/> with an empty name tells a view that all properties changed,
+  /// and the view reads all of them again. The entity-level validation is a binding with an empty name,
+  /// so an update must not raise the event for it, although it does for the binding of a property.
+  /// </summary>
   [<Fact>]
-  let ``must never trigger PC for the empty name, because it means that all properties changed`` () =
+  let ``when the model is updated, must never trigger PC for the empty name`` () =
     let vm = TestVm({ Start = 1; End = 2 }, [ oneWay (fun (period: Period) -> period.Start) "Start"; entityBinding ])
 
     // The start changes in each update
