@@ -1239,21 +1239,22 @@ module SubModelSeq =
 
 module SubModelErrors =
 
-  // A child has errors while its model is negative
-  let private childBinding : Binding<int, obj> =
-    twoWayValidate "Value" (fun (m: int) -> string m) (fun _ _ -> "" :> obj) (fun m -> if m < 0 then ValueSome "negative" else ValueNone)
+  let private childBinding : Binding<Validity, obj> =
+    "Value" |> Binding.oneWay id |> Binding.addValidation Validity.errors
 
-  // The model of the child is the model of the parent, and there is no child while it is zero
-  let private optionalChild name : Binding<int, string> =
-    subModel name (fun m -> if m = 0 then ValueNone else ValueSome m) (fun _ -> "") [ childBinding ] false
+  // The child has the value of the model of the parent, and there is no child while that has none
+  let private optionalChild name : Binding<Validity voption, string> =
+    subModel name id (fun _ -> "") [ childBinding ] false
 
-  // The model of the parent is the models of the children
-  let private items name : Binding<int list, string> =
-    subModelSeq name id id (fun (_: int * obj) -> "") [ childBinding ]
+  // The model of the parent is the key and the model of each child
+  let private items name : Binding<(string * Validity) list, string> =
+    subModelSeq name id fst (fun (_: string * obj) -> "") [ childBinding |> Binding.mapModel snd ]
 
   // The model of the parent is the model of the child and whether its errors count
-  let private childThatCountsWhen name : Binding<int * bool, string> =
-    subModel name (fun (n, _) -> ValueSome n) (fun _ -> "") [ childBinding ] false
+  type private ChildCounting = { Child: Validity; Counts: bool }
+
+  let private childThatCountsWhen name : Binding<ChildCounting, string> =
+    subModel name (fun (m: ChildCounting) -> ValueSome m.Child) (fun _ -> "") [ childBinding ] false
 
   let private hasErrors (vm: obj) = (vm :?> INotifyDataErrorInfo).HasErrors
 
@@ -1263,66 +1264,62 @@ module SubModelErrors =
   /// </summary>
   [<Fact>]
   let ``without addSubModelErrors, the errors of the child must not count`` () =
-    let vm = TestVm(-1, optionalChild "Child")
-    let vm' = vm :> INotifyDataErrorInfo
+    let vm = TestVm(ValueSome (Invalid "first"), optionalChild "Child")
+    let announced = hasErrorsAnnouncements vm
 
     test <@ hasErrors (vm.Get "Child") @>
-    test <@ vm'.HasErrors = false @>
+    test <@ hasErrors vm = false @>
 
-    vm.UpdateModel (-2)
+    vm.UpdateModel (ValueSome (Invalid "second"))
 
-    test <@ vm'.HasErrors = false @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 0 @>
+    test <@ hasErrors vm = false @>
+    Assert.Empty announced
 
 
   /// A listener reads the first value when it subscribes, so errors that a child has from the start are not a change.
   [<Fact>]
   let ``when the child has errors from the start, HasErrors of the parent must be true without triggering PC`` () =
-    let vm = TestVm(-1, optionalChild "Child" |> Binding.addSubModelErrors)
+    let vm = TestVm(ValueSome (Invalid "wrong"), optionalChild "Child" |> Binding.addSubModelErrors)
+    let announced = hasErrorsAnnouncements vm
 
-    test <@ (vm :> INotifyDataErrorInfo).HasErrors @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 0 @>
+    test <@ hasErrors vm @>
+    Assert.Empty announced
 
 
   /// The parent updates the child during its own update and compares once at the end.
   [<Fact>]
   let ``subModel: when the child gets and loses errors, HasErrors of the parent must follow and trigger PC once per change`` () =
-    let vm = TestVm(1, optionalChild "Child" |> Binding.addSubModelErrors)
-    let vm' = vm :> INotifyDataErrorInfo
+    let vm = TestVm(ValueSome Valid, optionalChild "Child" |> Binding.addSubModelErrors)
+    let announced = hasErrorsAnnouncements vm
 
-    test <@ vm'.HasErrors = false @>
+    test <@ hasErrors vm = false @>
 
-    vm.UpdateModel (-1)
+    vm.UpdateModel (ValueSome (Invalid "wrong"))
+    test <@ hasErrors vm @>
 
-    test <@ vm'.HasErrors @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
+    vm.UpdateModel (ValueSome (Invalid "still wrong"))
+    test <@ hasErrors vm @>
 
-    vm.UpdateModel (-2) // the child still has errors
+    vm.UpdateModel (ValueSome Valid)
+    test <@ hasErrors vm = false @>
 
-    test <@ vm'.HasErrors @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
-
-    vm.UpdateModel 3
-
-    test <@ vm'.HasErrors = false @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
+    // Nothing for the second update: the error of the child changed, but not whether there is one
+    Assert.Equal<bool> ([ true; false ], announced)
 
 
   /// A child that an update creates or removes changes the result, as a child does that changes its errors.
   [<Fact>]
   let ``subModelOpt: when a child with errors appears and disappears, HasErrors of the parent must follow`` () =
-    let vm = TestVm(0, optionalChild "Child" |> Binding.addSubModelErrors)
-    let vm' = vm :> INotifyDataErrorInfo
+    let vm = TestVm(ValueNone, optionalChild "Child" |> Binding.addSubModelErrors)
+    let announced = hasErrorsAnnouncements vm
 
-    vm.UpdateModel (-1) // the child appears with errors
+    vm.UpdateModel (ValueSome (Invalid "wrong")) // the child appears with errors
+    test <@ hasErrors vm @>
 
-    test <@ vm'.HasErrors @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
+    vm.UpdateModel ValueNone // the child disappears
+    test <@ hasErrors vm = false @>
 
-    vm.UpdateModel 0 // the child disappears
-
-    test <@ vm'.HasErrors = false @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
+    Assert.Equal<bool> ([ true; false ], announced)
 
 
   /// <summary>
@@ -1331,50 +1328,44 @@ module SubModelErrors =
   /// </summary>
   [<Fact>]
   let ``subModelSeq: when a child gets and loses errors, HasErrors of the parent must follow and trigger PC once per change`` () =
-    let vm = TestVm([ 1; 2 ], items "Items" |> Binding.addSubModelErrors)
-    let vm' = vm :> INotifyDataErrorInfo
+    let vm = TestVm([ "first", Valid; "second", Valid ], items "Items" |> Binding.addSubModelErrors)
+    let announced = hasErrorsAnnouncements vm
 
-    test <@ vm'.HasErrors = false @>
+    test <@ hasErrors vm = false @>
 
-    vm.UpdateModel [ 1; -2 ] // the child 2 is replaced by a child with errors
+    vm.UpdateModel [ "first", Valid; "third", Invalid "wrong" ] // the second child is replaced by a child with errors
+    test <@ hasErrors vm @>
 
-    test <@ vm'.HasErrors @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
+    vm.UpdateModel [ "first", Valid; "third", Invalid "wrong"; "fourth", Invalid "wrong" ] // another child with errors appears
+    test <@ hasErrors vm @>
 
-    vm.UpdateModel [ 1; -2; -3 ] // another child with errors appears
+    vm.UpdateModel [ "first", Valid; "second", Valid ] // both are replaced by a child without errors
+    test <@ hasErrors vm = false @>
 
-    test <@ vm'.HasErrors @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
-
-    vm.UpdateModel [ 1; 2 ] // both are replaced by children without errors
-
-    test <@ vm'.HasErrors = false @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
+    // Nothing for the second update: the parent had errors already
+    Assert.Equal<bool> ([ true; false ], announced)
 
 
   /// Without a key the view models are matched by position: an update changes them in place and adds or removes them at the end.
   [<Fact>]
   let ``unkeyed subModelSeq: when a child gets and loses errors, HasErrors of the parent must follow and trigger PC once per change`` () =
-    let binding : Binding<int list, obj> = Binding.subModelSeq (getSubModels = id, bindings = [ childBinding ]) "Items"
-    let vm = TestVm([ 1; 2 ], binding |> Binding.addSubModelErrors)
-    let vm' = vm :> INotifyDataErrorInfo
+    let binding : Binding<Validity list, obj> = Binding.subModelSeq (getSubModels = id, bindings = [ childBinding ]) "Items"
+    let vm = TestVm([ Valid; Valid ], binding |> Binding.addSubModelErrors)
+    let announced = hasErrorsAnnouncements vm
 
-    test <@ vm'.HasErrors = false @>
+    test <@ hasErrors vm = false @>
 
-    vm.UpdateModel [ 1; -2 ] // the second child gets errors
+    vm.UpdateModel [ Valid; Invalid "wrong" ] // the second child gets errors
+    test <@ hasErrors vm @>
 
-    test <@ vm'.HasErrors @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
+    vm.UpdateModel [ Valid; Invalid "wrong"; Invalid "wrong" ] // another child with errors appears
+    test <@ hasErrors vm @>
 
-    vm.UpdateModel [ 1; -2; -3 ] // another child with errors appears
+    vm.UpdateModel [ Valid ] // the children with errors disappear
+    test <@ hasErrors vm = false @>
 
-    test <@ vm'.HasErrors @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
-
-    vm.UpdateModel [ 1 ] // the children with errors disappear
-
-    test <@ vm'.HasErrors = false @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
+    // Nothing for the second update: the parent had errors already
+    Assert.Equal<bool> ([ true; false ], announced)
 
 
   /// A window and a dialog add their child when they open and remove it when they close, and the parent must announce both.
@@ -1382,22 +1373,20 @@ module SubModelErrors =
   [<InlineData(WindowKind.Window)>]
   [<InlineData(WindowKind.Dialog)>]
   let ``window or dialog: when a child with errors is opened and closed, HasErrors of the parent must follow and trigger PC once per change`` (kind: WindowKind) =
-    let binding = windowChild kind (fun args -> DynamicViewModel<int, obj>(args, [ childBinding ])) "Child"
-    let vm = TestVm(0, binding |> Binding.addSubModelErrors)
-    let vm' = vm :> INotifyDataErrorInfo
+    let binding = windowChild kind (fun args -> DynamicViewModel<Validity, obj>(args, [ childBinding ])) "Child"
+    let vm = TestVm(ValueNone, binding |> Binding.addSubModelErrors)
+    let announced = hasErrorsAnnouncements vm
 
-    test <@ vm'.HasErrors = false @>
+    test <@ hasErrors vm = false @>
 
-    openWithoutShowing vm "Child" -1 |> ignore
-    vm.UpdateModel (-1) // ends as the update that opens it: the parent compares its HasErrors
+    openWithoutShowing vm "Child" (Invalid "wrong") |> ignore
+    vm.UpdateModel (ValueSome (Invalid "wrong")) // ends as the update that opens it: the parent compares its HasErrors
+    test <@ hasErrors vm @>
 
-    test <@ vm'.HasErrors @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
+    vm.UpdateModel ValueNone // closes it
+    test <@ hasErrors vm = false @>
 
-    vm.UpdateModel 0 // closes it
-
-    test <@ vm'.HasErrors = false @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
+    Assert.Equal<bool> ([ true; false ], announced)
 
 
   /// <summary>
@@ -1406,25 +1395,23 @@ module SubModelErrors =
   /// </summary>
   [<Fact>]
   let ``addSubModelErrorsWhen: when the predicate changes, HasErrors of the parent must follow and trigger PC once per change`` () =
-    let vm = TestVm((-1, false), childThatCountsWhen "Child" |> Binding.addSubModelErrorsWhen snd)
-    let vm' = vm :> INotifyDataErrorInfo
+    let notCounted = { Child = Invalid "wrong"; Counts = false }
+    let binding = childThatCountsWhen "Child" |> Binding.addSubModelErrorsWhen (fun (m: ChildCounting) -> m.Counts)
+    let vm = TestVm(notCounted, binding)
+    let announced = hasErrorsAnnouncements vm
 
     test <@ hasErrors (vm.Get "Child") @>
-    test <@ vm'.HasErrors = false @>
+    test <@ hasErrors vm = false @>
 
-    vm.UpdateModel ((-1), true)
+    vm.UpdateModel { notCounted with Counts = true }
+    test <@ hasErrors vm @>
 
-    test <@ vm'.HasErrors @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
+    vm.UpdateModel { Child = Invalid "still wrong"; Counts = true } // the predicate holds as before
+    vm.UpdateModel { Child = Invalid "still wrong"; Counts = false }
+    test <@ hasErrors vm = false @>
 
-    vm.UpdateModel ((-2), true) // the predicate holds as before
-
-    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
-
-    vm.UpdateModel ((-2), false)
-
-    test <@ vm'.HasErrors = false @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 2 @>
+    // Nothing for the second update: neither the predicate nor whether the child has errors changed
+    Assert.Equal<bool> ([ true; false ], announced)
 
 
   /// <summary>
@@ -1436,45 +1423,49 @@ module SubModelErrors =
   [<InlineData(false)>] // the marker is above addLazy
   let ``addSubModelErrorsWhen: the order relative to addLazy must not matter`` (markerBelowLazy: bool) =
     let child = childThatCountsWhen "Child"
+    let counts (m: ChildCounting) = m.Counts
     let binding =
-      if markerBelowLazy then child |> Binding.addSubModelErrorsWhen snd |> Binding.addLazy (=)
-      else child |> Binding.addLazy (=) |> Binding.addSubModelErrorsWhen snd
-    let vm = TestVm((-1, true), binding)
-    let vm' = vm :> INotifyDataErrorInfo
+      if markerBelowLazy then child |> Binding.addSubModelErrorsWhen counts |> Binding.addLazy (=)
+      else child |> Binding.addLazy (=) |> Binding.addSubModelErrorsWhen counts
+    let counted = { Child = Invalid "wrong"; Counts = true }
+    let vm = TestVm(counted, binding)
+    let announced = hasErrorsAnnouncements vm
 
-    test <@ vm'.HasErrors @>
+    test <@ hasErrors vm @>
 
-    vm.UpdateModel ((-1), false)
+    vm.UpdateModel { counted with Counts = false } // only the answer of the predicate changes
 
-    test <@ vm'.HasErrors = false @>
-    test <@ vm.NumPcTriggersFor "HasErrors" = 1 @>
+    test <@ hasErrors vm = false @>
+    Assert.Equal<bool> ([ false ], announced)
 
 
   /// A marker in the wrong place would silently do nothing, so the view model logs an error that names the binding.
   [<Fact>]
   let ``when the marker is on a binding that creates no child view models, it must be ignored and an error must be logged`` () =
     let logger = ErrorLogger()
-    let args = { initialModel = 1; dispatch = ignore; loggingArgs = { LoggingViewModelArgs.none with log = logger } }
+    let args = { initialModel = "text"; dispatch = ignore; loggingArgs = { LoggingViewModelArgs.none with log = logger } }
 
-    let vm = DynamicViewModel<int, string>(args, [ oneWay string "Text" |> Binding.addSubModelErrors ])
+    let vm = DynamicViewModel<string, string>(args, [ oneWay id "Text" |> Binding.addSubModelErrors ])
 
-    test <@ (vm :> INotifyDataErrorInfo).HasErrors = false @>
-    test <@ logger.Errors.Count = 1 @>
-    test <@ logger.Errors[0].Contains "Text" @>
+    test <@ hasErrors vm = false @>
+    // Logged once, when the view model registers the binding; it names the binding, so that the application can find it
+    let error = Assert.Single logger.Errors
+    test <@ error.Contains "Text" @>
 
 
   /// <summary>
   /// XAML reads <see cref="INotifyDataErrorInfo.HasErrors"/> often, so counting a child must not make a read allocate.
   /// </summary>
   [<Theory>]
-  [<InlineData(-1, true)>]
-  [<InlineData(1, false)>]
-  let ``HasErrors with a counted child must not allocate`` (model: int) (expected: bool) =
+  [<InlineData(true)>] // the child has errors
+  [<InlineData(false)>] // the child has none
+  let ``HasErrors with a counted child must not allocate`` (childHasErrors: bool) =
+    let model = if childHasErrors then ValueSome (Invalid "wrong") else ValueSome Valid
     let vm = TestVm(model, optionalChild "Child" |> Binding.addSubModelErrors) :> INotifyDataErrorInfo
 
     let allocated = allocatedBytes (fun () -> for _ in 1 .. 1000 do vm.HasErrors |> ignore)
 
-    test <@ vm.HasErrors = expected @>
+    test <@ vm.HasErrors = childHasErrors @>
     test <@ allocated = 0L @>
 
 
@@ -1493,14 +1484,14 @@ module SubModelErrors =
   [<InlineData(LayerAboveMarker.Lazy)>]
   [<InlineData(LayerAboveMarker.AlterMsgStream)>]
   let ``HasErrors must not allocate when the marker is below addLazy or alterMsgStream`` (layer: LayerAboveMarker) =
-    // The model is an int, so reading it through the Get of such a layer would box it
+    // The model is a struct, so reading it through the Get of such a layer would box it
     let counted = optionalChild "Child" |> Binding.addSubModelErrors
     let binding =
       match layer with
       | LayerAboveMarker.Lazy -> counted |> Binding.addLazy (=)
       | LayerAboveMarker.AlterMsgStream -> counted |> Binding.alterMsgStream id
       | _ -> invalidArg (nameof layer) $"Unknown layer: {layer}"
-    let vm = TestVm(-1, binding) :> INotifyDataErrorInfo
+    let vm = TestVm(ValueSome (Invalid "wrong"), binding) :> INotifyDataErrorInfo
 
     let allocated = allocatedBytes (fun () -> for _ in 1 .. 1000 do vm.HasErrors |> ignore)
 

@@ -2,6 +2,7 @@
 module AutoOpen
 
 open System
+open System.ComponentModel
 
 open Microsoft.Extensions.Logging
 open Hedgehog.FSharp
@@ -107,20 +108,34 @@ module Validity =
 type internal ValidityPair = { First: Validity; Second: Validity }
 
 
+/// The values of HasErrors that a listener reads, one for each PropertyChanged of it.
+/// Subscribe before other listeners: they can change the value while they handle the event.
+let internal hasErrorsAnnouncements (vm: obj) =
+  let errorInfo = vm :?> INotifyDataErrorInfo
+  let announced = ResizeArray<bool> ()
+  (vm :?> INotifyPropertyChanged).PropertyChanged.Add (fun e ->
+    if e.PropertyName = "HasErrors" then
+      announced.Add errorInfo.HasErrors)
+  announced
+
+
 /// The two sub-model bindings that show their child in a window of its own.
 type WindowKind =
   | Window = 0
   | Dialog = 1
 
 
-/// A window or dialog binding that is closed while the model is zero, and whose child otherwise has that model.
+/// A window or dialog binding that is closed while the model has no value, and whose child otherwise has that value.
 /// A test cannot show a window or a dialog, so asking the application for one fails.
 let internal windowChild
     (kind: WindowKind)
-    (createViewModel: ViewModelArgs<int, 'bindingMsg> -> #IViewModel<int, 'bindingMsg>)
+    (createViewModel: ViewModelArgs<Validity, 'bindingMsg> -> #IViewModel<Validity, 'bindingMsg>)
     name
-    : Binding<int, string> =
-  let getState m = if m = 0 then WindowState.Closed else WindowState.Visible m
+    : Binding<Validity voption, string> =
+  let getState model =
+    match model with
+    | ValueSome childModel -> WindowState.Visible childModel
+    | ValueNone -> WindowState.Closed
   let toMsg _ _ = ""
   let onCloseRequested _ = ValueNone
   match kind with
@@ -134,7 +149,7 @@ let internal windowChild
 
 /// Puts a child into a window or dialog binding whose errors count, as the update that opens it does, but shows nothing.
 /// The binding creates the child, so the view model listens to it as it does to the child of a shown window.
-let internal openWithoutShowing (vm: DynamicViewModel<int, string>) name (childModel: int) =
+let internal openWithoutShowing (vm: DynamicViewModel<Validity voption, string>) name (childModel: Validity) =
   let args = ViewModelArgs.create (box childModel) ignore name LoggingViewModelArgs.none
   match vm.Bindings[name] with
   | SubModelErrors { Binding = BaseVmBinding (SubModelWin b) } ->
