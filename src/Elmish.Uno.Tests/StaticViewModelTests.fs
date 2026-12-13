@@ -130,6 +130,19 @@ type internal TwiceValidatedVm(model: ValidityPair) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// A static view model whose property has two validations with nothing between them.
+type internal DirectlyTwiceValidatedVm(model: ValidityPair) =
+  inherit ViewModelBase<ValidityPair, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  /// The first validation of the model is the inner one and the second is the outer one.
+  member vm.Value =
+    vm.Get(
+      Binding.OneWayT.id "Value"
+      |> Binding.addValidation ValidatedVm.ErrorsOfFirst
+      |> Binding.addValidation ValidatedVm.ErrorsOfSecond)
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
 /// A static view model whose binding factory reads the property that it creates the binding for, once.
 type internal ReentrantVm(model: Validity) =
   inherit ViewModelBase<Validity, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
@@ -484,6 +497,18 @@ module Validation =
 
     test <@ vm'.HasErrors @>
     test <@ vm'.GetErrors "Value" |> Seq.cast<string> |> Seq.toList = [ "inner" ] @>
+
+
+  [<Fact>]
+  let ``when an error moves from one validation to the other, must not trigger EC`` () =
+    let vm = DirectlyTwiceValidatedVm({ First = Invalid "wrong"; Second = Valid }) // the inner one fails
+    let _ = vm.Value
+    let events = EventCounter vm
+
+    vm.UpdateModel { First = Valid; Second = Invalid "wrong" } // the outer one fails with the same error
+
+    test <@ events.NumEcTriggersFor "Value" = 0 @>
+    test <@ (vm :> INotifyDataErrorInfo).GetErrors "Value" |> Seq.cast<string> |> Seq.toList = [ "wrong" ] @>
 
 
   /// An error that both validations find at once is one change of the errors of the property.
