@@ -130,6 +130,8 @@ You might want to display validation errors when the input is invalid. The best 
 
 Keep in mind that by default, WPF controls do not display errors. To display errors, either use 3rd party controls/styles (such as [MaterialDesignInXamlToolkit](https://github.com/MaterialDesignInXAML/MaterialDesignInXamlToolkit)) or add your own styles (the `Validation` sample in this repo demonstrates this).
 
+`Binding.addValidation` adds one more validation to a binding that has one already, for example the errors that a server returned for the value. `GetErrors` returns the errors of all of them, those of the inner validation first, and `HasErrors` is `true` while any of them returns an error.
+
 There are also variants of the two-way validating bindings for option-wrapped values.
 
 #### Overriding `HasErrors`
