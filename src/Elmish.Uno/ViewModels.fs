@@ -645,6 +645,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   ///   It does not call an override of <see cref="HasErrors"/>, so a subclass of the class that calls it can override the property.
   /// </summary>
   /// <param name="validate">Returns the errors associated with the given model.</param>
+  /// <exception cref="InvalidOperationException">The view model already has entity-level validation.</exception>
   member vm.AddEntityValidation (validate: 'model -> string list) : unit =
     if helper.Bindings.ContainsKey "" then
       log.LogError("[{BindingNameChain}] AddEntityValidation FAILED: The view model already has entity-level validation, put all rules into one function", nameChain)
