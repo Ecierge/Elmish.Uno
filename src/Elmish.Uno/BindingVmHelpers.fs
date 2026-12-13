@@ -402,6 +402,7 @@ type SubModelSelectedItemLast() =
     fun a b -> this.Recursive(a) - this.Recursive(b)
 
 
+/// The errors of the outermost validation of a binding, which include those of the validations inside it
 type FirstValidationErrors() =
 
   member this.Recursive<'model, 'msg, 't>
@@ -412,7 +413,7 @@ type FirstValidationErrors() =
     | Cached b -> this.Recursive b.Binding
     | Lazy b -> this.Recursive b.Binding
     | AlterMsgStream b -> this.Recursive b.Binding
-    | Validatation b -> b.Errors |> ValueSome // TODO: what if there is more than one validation effect?
+    | Validatation b -> b.Errors |> ValueSome
 
 
 type FuncsFromSubModelSeqKeyed() =
@@ -650,7 +651,12 @@ type Initialize<'t>
       | ValidationData d ->
           let d = d |> BindingData.Validation.measureFunctions measure
           let! b = this.Recursive(initialModel, dispatch, getRootModel, getCurrentModel, d.BindingData)
-          return b.AddValidation initialModel d.Validate
+          // A view model reads the errors of the outermost validation only, so it carries those of the validations inside it
+          let validate =
+            match FirstValidationErrors().Recursive(b) with
+            | ValueSome inner -> fun model -> inner.Value @ d.Validate model
+            | ValueNone -> d.Validate
+          return b.AddValidation initialModel validate
       | LazyData d ->
           let initialModel' = d.Get initialModel
           let getCurrentModel' : unit -> obj = getCurrentModel >> d.Get
@@ -851,11 +857,13 @@ type Update<'t>
       | Validatation b ->
           let updates = this.Recursive(currentModel, newModel, b.Binding)
           let newErrors = b.Validate newModel
-          if b.Errors.Value <> newErrors then
-            b.Errors.Value <- newErrors
-            ErrorsChanged name :: updates
-          else
+          if b.Errors.Value = newErrors then
             updates
+          else
+            b.Errors.Value <- newErrors
+            // A validation inside this one can have announced the change already
+            let errorsChanged = ErrorsChanged name
+            if updates |> List.contains errorsChanged then updates else errorsChanged :: updates
       | Lazy b ->
           let currentModel' = currentModel |> b.Get
           let newModel' = newModel |> b.Get

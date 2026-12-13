@@ -116,6 +116,19 @@ type internal ValidatedVm(model: int) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// A static view model whose property has two validations and laziness between them, like an input that shows its own errors and those of a server.
+type internal TwiceValidatedVm(model: int) =
+  inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  member vm.Value =
+    vm.Get(
+      Binding.OneWayT.id "Value"
+      |> Binding.addValidation ValidatedVm.ErrorsOfPositive
+      |> Binding.addLazy (=)
+      |> Binding.addValidation ValidatedVm.ErrorsOfEven)
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
 /// A static view model whose binding factory reads the property that it creates the binding for, once.
 type internal ReentrantVm(model: int) =
   inherit ViewModelBase<int, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
@@ -460,6 +473,51 @@ module Validation =
     test <@ (vm :> INotifyDataErrorInfo).HasErrors = false @>
     test <@ events.NumEcTriggersFor "Positive" = 0 @>
     test <@ events.NumPcTriggersFor "HasErrors" = 0 @>
+
+
+  [<Fact>]
+  let ``when only the inner of two validations fails, must have errors and return the error of that validation`` () =
+    let vm = TwiceValidatedVm(-2)
+    let _ = vm.Value
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors @>
+    test <@ vm'.GetErrors "Value" |> Seq.cast<string> |> Seq.toList = [ "must be positive" ] @>
+
+
+  /// An error that both validations find at once is one change of the errors of the property.
+  [<Fact>]
+  let ``when model is updated, must trigger EC once per change of the errors of two validations`` () =
+    let vm = TwiceValidatedVm(2)
+    let _ = vm.Value
+    let events = EventCounter vm
+    let vm' = vm :> INotifyDataErrorInfo
+    let errors () = vm'.GetErrors "Value" |> Seq.cast<string> |> Seq.toList
+
+    vm.UpdateModel (-1) // both validations fail
+
+    test <@ errors () = [ "must be positive"; "must be even" ] @>
+    test <@ events.NumEcTriggersFor "Value" = 1 @>
+
+    vm.UpdateModel 1 // the outer one fails
+
+    test <@ errors () = [ "must be even" ] @>
+    test <@ events.NumEcTriggersFor "Value" = 2 @>
+
+    vm.UpdateModel (-2) // the inner one fails
+
+    test <@ errors () = [ "must be positive" ] @>
+    test <@ events.NumEcTriggersFor "Value" = 3 @>
+
+    vm.UpdateModel (-4) // the same errors
+
+    test <@ events.NumEcTriggersFor "Value" = 3 @>
+
+    vm.UpdateModel 2
+
+    test <@ vm'.HasErrors = false @>
+    test <@ errors () = [] @>
+    test <@ events.NumEcTriggersFor "Value" = 4 @>
 
 
   /// <summary>

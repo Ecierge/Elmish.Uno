@@ -713,6 +713,29 @@ module TwoWayValidate =
     test <@ vm.Dispatches = [set p m; set p m] @>
 
 
+  /// The shape of a throttled two-way binding that an application adds the errors of a server to.
+  [<Fact>]
+  let ``when a validation is added to a validated binding, must return the errors of both validations`` () =
+    let name = "Value"
+    let validate m = if m <= 0 then ValueSome "must be positive" else ValueNone
+    let validateEven m = if m % 2 <> 0 then [ "must be even" ] else []
+    let binding =
+      twoWayValidate name (fun _ -> "") (fun _ m -> string m) validate
+      |> Binding.alterMsgStream id
+      |> Binding.addValidation validateEven
+    let vm = TestVm(-2, binding)
+    let vm' = vm :> INotifyDataErrorInfo
+    let errors () = vm'.GetErrors name |> Seq.cast<string> |> Seq.toList
+
+    test <@ vm'.HasErrors @>
+    test <@ errors () = [ "must be positive" ] @>
+
+    vm.UpdateModel (-1)
+
+    test <@ errors () = [ "must be positive"; "must be even" ] @>
+    test <@ vm.NumEcTriggersFor name = 1 @>
+
+
   [<Property>]
   let ``when model is updated, should trigger ErrorsChanged iff the value returned by validate changes``
       ([<IdentifierName>] name: string) (m1: int) (m2: int) =
