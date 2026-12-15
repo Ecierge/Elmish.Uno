@@ -457,6 +457,16 @@ module UnoProgram =
       { program with ElmishProgram = program.ElmishProgram |> Program.mapTermination map }
 
 
+  /// Map existing init function, for example to wrap the commands it returns.
+  let mapInit map program =
+      { program with ElmishProgram = program.ElmishProgram |> Program.map map id id id id id }
+
+
+  /// Map existing update function, for example to wrap the commands it returns.
+  let mapUpdate map program =
+      { program with ElmishProgram = program.ElmishProgram |> Program.map id map id id id id }
+
+
 [<RequireQualifiedAccess>]
 module Subscribe =
 
