@@ -859,6 +859,120 @@ module TwoWayValidate =
 
 
 
+module EntityValidation =
+
+  let private entityBinding : Binding<Period, obj> = Binding.entityValidation Period.errors
+
+  let private errorsOf (vm: INotifyDataErrorInfo) (name: string | null) =
+    vm.GetErrors name |> Seq.cast<string> |> Seq.toList
+
+
+  /// <summary>
+  /// A caller asks <see cref="INotifyDataErrorInfo.GetErrors"/> for the errors of the whole object
+  /// with <see langword="null"/> or with an empty name, and both must work.
+  /// </summary>
+  [<Fact>]
+  let ``GetErrors must return the entity-level errors for null and for an empty name`` () =
+    let vm = TestVm({ Start = 2; End = 1 }, entityBinding)
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors @>
+    test <@ errorsOf vm' null = [ "the start must not be later than the end" ] @>
+    test <@ errorsOf vm' "" = [ "the start must not be later than the end" ] @>
+
+    vm.UpdateModel { Start = 1; End = 2 }
+
+    test <@ vm'.HasErrors = false @>
+    test <@ errorsOf vm' null = [] @>
+    test <@ errorsOf vm' "" = [] @>
+
+
+  /// <summary>
+  /// A listener reads the first value of <see cref="INotifyDataErrorInfo.HasErrors"/> when it subscribes,
+  /// so errors of the initial model are not a change.
+  /// </summary>
+  [<Fact>]
+  let ``when the errors are there from the start, must trigger PC on HasErrors only when they are gone`` () =
+    let vm = TestVm({ Start = 2; End = 1 }, entityBinding)
+    let announced = hasErrorsAnnouncements vm
+
+    vm.UpdateModel { Start = 3; End = 1 } // the same errors
+    vm.UpdateModel { Start = 1; End = 2 } // no errors
+
+    Assert.Equal<bool> ([ false ], announced)
+
+
+  /// <summary>
+  /// After <see cref="INotifyDataErrorInfo.ErrorsChanged"/> with an empty name a view reads the errors of the whole model again,
+  /// so every change of them must raise it. <see cref="INotifyDataErrorInfo.HasErrors"/> only says whether there are errors,
+  /// so one error in place of another must not raise <see cref="INotifyPropertyChanged.PropertyChanged"/> for it.
+  /// </summary>
+  [<Fact>]
+  let ``when the errors change, must trigger EC for the empty name, and PC on HasErrors only when they appear or are gone`` () =
+    let binding : Binding<Validity, obj> = Binding.entityValidation Validity.errors
+    let vm = TestVm(Valid, binding)
+    let announcedErrors = entityErrorsAnnouncements vm
+    let announcedHasErrors = hasErrorsAnnouncements vm
+
+    vm.UpdateModel (Invalid "wrong")
+    vm.UpdateModel (Invalid "still wrong") // another error
+    vm.UpdateModel (Invalid "still wrong") // the same error
+    vm.UpdateModel Valid
+
+    Assert.Equal<string list> ([ [ "wrong" ]; [ "still wrong" ]; [] ], announcedErrors)
+    Assert.Equal<bool> ([ true; false ], announcedHasErrors)
+
+
+  /// <summary>
+  /// <see cref="INotifyPropertyChanged.PropertyChanged"/> with an empty name tells a view that all properties changed,
+  /// and the view reads all of them again. The entity-level validation is a binding with an empty name,
+  /// so an update must not raise the event for it, although it does for the binding of a property.
+  /// </summary>
+  [<Fact>]
+  let ``when the model is updated, must never trigger PC for the empty name`` () =
+    let vm = TestVm({ Start = 1; End = 2 }, [ oneWay (fun (period: Period) -> period.Start) "Start"; entityBinding ])
+
+    // The start changes in each update
+    vm.UpdateModel { Start = 3; End = 2 }
+    vm.UpdateModel { Start = 1; End = 5 }
+    vm.UpdateModel { Start = 7; End = 7 }
+
+    test <@ vm.NumPcTriggersFor "" = 0 @>
+    test <@ vm.NumPcTriggersFor "Start" = 3 @>
+
+
+  /// A control that shows the errors of one property must not show the errors of the whole model, and the other way round.
+  [<Fact>]
+  let ``entity-level errors and the errors of a property must not mix`` () =
+    let propertyBinding =
+      twoWayValidate
+        "Start"
+        (fun (period: Period) -> period.Start)
+        (fun _ _ -> "" :> obj)
+        (fun period -> if period.Start < 0 then ValueSome "the start must not be negative" else ValueNone)
+    let vm = TestVm({ Start = -1; End = -2 }, [ propertyBinding; entityBinding ]) // both have errors
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ errorsOf vm' "Start" = [ "the start must not be negative" ] @>
+    test <@ errorsOf vm' null = [ "the start must not be later than the end" ] @>
+
+    vm.UpdateModel { Start = -1; End = 1 } // only the property has errors
+
+    test <@ vm'.HasErrors @>
+    test <@ errorsOf vm' "Start" = [ "the start must not be negative" ] @>
+    test <@ errorsOf vm' null = [] @>
+
+    vm.UpdateModel { Start = 1; End = 0 } // only the period has errors
+
+    test <@ vm'.HasErrors @>
+    test <@ errorsOf vm' "Start" = [] @>
+    test <@ errorsOf vm' null = [ "the start must not be later than the end" ] @>
+
+    vm.UpdateModel { Start = 0; End = 1 }
+
+    test <@ vm'.HasErrors = false @>
+
+
 module Cmd =
 
 

@@ -209,6 +209,38 @@ type internal GrandparentVm(args: ViewModelArgs<Validity, string>) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// A static view model with a rule across both ends of its period, registered in the constructor.
+type internal PeriodVm(model: Period) as vm =
+  inherit ViewModelBase<Period, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  do vm.AddEntityValidation Period.errors
+
+  member vm.Start = vm.Get (Binding.OneWayT.id "Start" |> Binding.mapModel (fun (period: Period) -> period.Start))
+
+  member vm.AddAgain () = vm.AddEntityValidation Period.errors
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// <summary>
+/// A static view model that registers its rule in the constructor. A subclass of it overrides <see cref="ViewModelBase.HasErrors"/>.
+/// </summary>
+type internal RuleBaseVm(model: Validity) as vm =
+  inherit ViewModelBase<Validity, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  do vm.AddEntityValidation Validity.errors
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// <summary>
+/// A subclass whose override of <see cref="ViewModelBase.HasErrors"/> reads a field, which is not set yet while the base class is being constructed.
+/// </summary>
+type internal DerivedRuleVm(model: Validity) =
+  inherit RuleBaseVm(model)
+
+  let forced = ref false
+
+  override _.HasErrors = base.HasErrors || forced.Value
+
 /// <summary>
 /// A static view model whose <see cref="ViewModelBase.HasErrors"/> adds a rule on the model, so that it can be <see langword="true"/> before anything announced it.
 /// </summary>
@@ -440,6 +472,35 @@ type internal HandoverVm(args: ViewModelArgs<ValidityPair, string>) =
         if counts then
           vm.Other |> ignore
         counts))
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// <summary>
+/// A static view model that registers its rule in the constructor, and whose override of <see cref="ViewModelBase.HasErrors"/>
+/// hides the errors until it is switched on.
+/// </summary>
+type internal SwitchedRuleVm(model: Validity) as vm =
+  inherit ViewModelBase<Validity, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  do vm.AddEntityValidation Validity.errors
+
+  member val IsOn = false with get, set
+
+  override vm.HasErrors = vm.IsOn && base.HasErrors
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
+/// <summary>
+/// The same view model, but it registers its rule when it is asked to, which can be after a listener subscribed.
+/// </summary>
+type internal LateRuleVm(model: Validity) =
+  inherit ViewModelBase<Validity, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  member val IsOn = false with get, set
+
+  override vm.HasErrors = vm.IsOn && base.HasErrors
+
+  member vm.Register () = vm.AddEntityValidation Validity.errors
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
@@ -1529,3 +1590,139 @@ module SubModelErrors =
 
     test <@ not parent.IsAlive @>
     GC.KeepAlive child // the child lived while the parent was collected
+
+
+module EntityValidation =
+
+  let private errorsOf (vm: INotifyDataErrorInfo) (name: string | null) =
+    vm.GetErrors name |> Seq.cast<string> |> Seq.toList
+
+
+  /// <summary>
+  /// A caller asks <see cref="INotifyDataErrorInfo.GetErrors"/> for the errors of the whole object
+  /// with <see langword="null"/> or with an empty name, and both must work.
+  /// </summary>
+  [<Fact>]
+  let ``when registered in the constructor, GetErrors must return the entity-level errors for null and for an empty name`` () =
+    let vm = PeriodVm { Start = 2; End = 1 }
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors @>
+    test <@ errorsOf vm' null = [ "the start must not be later than the end" ] @>
+    test <@ errorsOf vm' "" = [ "the start must not be later than the end" ] @>
+
+    vm.UpdateModel { Start = 1; End = 2 }
+
+    test <@ vm'.HasErrors = false @>
+    test <@ errorsOf vm' null = [] @>
+    test <@ errorsOf vm' "" = [] @>
+
+
+  /// <summary>
+  /// After <see cref="INotifyDataErrorInfo.ErrorsChanged"/> with an empty name a view reads the errors of the whole model again,
+  /// so every change of them must raise it. <see cref="INotifyDataErrorInfo.HasErrors"/> only says whether there are errors,
+  /// so one error in place of another must not raise <see cref="INotifyPropertyChanged.PropertyChanged"/> for it.
+  /// </summary>
+  [<Fact>]
+  let ``when the errors change, must trigger EC for the empty name, and PC on HasErrors only when they appear or are gone`` () =
+    let vm = RuleBaseVm Valid
+    let announcedErrors = entityErrorsAnnouncements vm
+    let announcedHasErrors = hasErrorsAnnouncements vm
+
+    vm.UpdateModel (Invalid "wrong")
+    vm.UpdateModel (Invalid "still wrong") // another error
+    vm.UpdateModel (Invalid "still wrong") // the same error
+    vm.UpdateModel Valid
+
+    Assert.Equal<string list> ([ [ "wrong" ]; [ "still wrong" ]; [] ], announcedErrors)
+    Assert.Equal<bool> ([ true; false ], announcedHasErrors)
+
+
+  /// <summary>
+  /// <see cref="INotifyPropertyChanged.PropertyChanged"/> with an empty name tells a view that all properties changed,
+  /// and the view reads all of them again. The entity-level validation is a binding with an empty name,
+  /// so an update must not raise the event for it, although it does for the binding of a property.
+  /// </summary>
+  [<Fact>]
+  let ``when the model is updated, must never trigger PC for the empty name`` () =
+    let vm = PeriodVm { Start = 1; End = 2 }
+    vm.Start |> ignore // the first read registers the binding of the property
+    let events = EventCounter vm
+
+    // The start changes in each update
+    vm.UpdateModel { Start = 3; End = 2 }
+    vm.UpdateModel { Start = 1; End = 5 }
+    vm.UpdateModel { Start = 7; End = 7 }
+
+    test <@ events.NumPcTriggersFor "" = 0 @>
+    test <@ events.NumPcTriggersFor "Start" = 3 @>
+
+
+  /// <summary>
+  /// A listener reads the first value of <see cref="INotifyDataErrorInfo.HasErrors"/> when it subscribes,
+  /// so errors that the constructor finds are not a change.
+  /// </summary>
+  [<Fact>]
+  let ``when the errors are there from the start, must trigger PC on HasErrors only when they are gone`` () =
+    let vm = PeriodVm { Start = 2; End = 1 }
+    let announced = hasErrorsAnnouncements vm
+
+    vm.UpdateModel { Start = 3; End = 1 } // the same errors
+    vm.UpdateModel { Start = 1; End = 2 } // no errors
+
+    Assert.Equal<bool> ([ false ], announced)
+
+
+  /// <summary>
+  /// While the base class is being constructed, the fields of a subclass are not set yet,
+  /// so a call of its override of <see cref="ViewModelBase.HasErrors"/> from there fails.
+  /// </summary>
+  [<Fact>]
+  let ``when the constructor of a base class registers the validation, an override of HasErrors must not be read there`` () =
+    let vm = DerivedRuleVm Valid // the override would throw if the base class read it
+    let events = EventCounter vm
+    let vm' = vm :> INotifyDataErrorInfo
+
+    test <@ vm'.HasErrors = false @>
+
+    vm.UpdateModel (Invalid "wrong")
+
+    test <@ vm'.HasErrors @>
+    test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// <summary>
+  /// The constructor records the value of the base class, but a listener reads the override. When the override
+  /// hides the errors as the listener subscribes, the update after it shows them has to announce them.
+  /// </summary>
+  [<Fact>]
+  let ``when an override hides the errors from the first listener and shows them later, must trigger PC on HasErrors`` () =
+    let vm = SwitchedRuleVm(Invalid "wrong")
+    let announced = hasErrorsAnnouncements vm
+
+    vm.IsOn <- true
+    vm.UpdateModel (Invalid "wrong")
+
+    Assert.Equal<bool> ([ true ], announced)
+
+
+  /// A listener that is there before the validation is registered reads the override, so that is what it must hear about.
+  [<Fact>]
+  let ``when the validation is registered after a listener and the override shows its errors later, must trigger PC on HasErrors`` () =
+    let vm = LateRuleVm(Invalid "wrong")
+    let announced = hasErrorsAnnouncements vm
+
+    vm.Register ()
+    vm.IsOn <- true
+    vm.UpdateModel (Invalid "wrong")
+
+    Assert.Equal<bool> ([ true ], announced)
+
+
+  /// The errors of the whole model have one name, the empty one. A view model therefore has one such validation,
+  /// and all rules go into one function.
+  [<Fact>]
+  let ``when the validation is registered twice, must fail and name the reason`` () =
+    let vm = PeriodVm { Start = 1; End = 2 }
+
+    raisesWith<InvalidOperationException> <@ vm.AddAgain () @> (fun e -> <@ e.Message.Contains "already has entity-level validation" @>)
