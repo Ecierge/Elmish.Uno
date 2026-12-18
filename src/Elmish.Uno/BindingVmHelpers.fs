@@ -1,7 +1,11 @@
 ﻿module internal Elmish.Uno.BindingVmHelpers
 
 open System
+open System.Collections
+open System.Collections.Generic
 open System.Collections.Specialized
+open System.ComponentModel
+open System.Runtime.CompilerServices
 open Microsoft.Extensions.Logging
 open Microsoft.UI.Xaml
 open Microsoft.UI.Xaml.Controls
@@ -230,6 +234,11 @@ and ValidationBinding<'model, 'msg, 't> = {
   Errors: string list ref
 }
 
+and SubModelErrorsBinding<'model, 'msg, 't> = {
+  Binding: VmBinding<'model, 'msg, 't>
+  Counts: 'model -> bool
+}
+
 and LazyBinding<'model, 'msg, 'bindingModel, 'bindingMsg, 't> = {
   Binding: VmBinding<'bindingModel, 'bindingMsg, 't>
   Get: 'model -> 'bindingModel
@@ -246,6 +255,7 @@ and VmBinding<'model, 'msg, 't> =
   | BaseVmBinding of BaseVmBinding<'model, 'msg, 't>
   | Cached of CachedBinding<'model, 'msg, 't>
   | Validatation of ValidationBinding<'model, 'msg, 't>
+  | SubModelErrors of SubModelErrorsBinding<'model, 'msg, 't>
   | Lazy of LazyBinding<'model, 'msg, objnull, objnull, 't>
   | AlterMsgStream of AlterMsgStreamBinding<'model, objnull, objnull, 't>
 
@@ -380,6 +390,10 @@ module internal MapOutputType =
         Errors = b.Errors
         Validate = b.Validate
       }
+    | SubModelErrors b -> SubModelErrors {
+        Binding = recursiveCase fOut fIn b.Binding
+        Counts = b.Counts
+      }
 
   let boxVm b : VmBinding<_, _, objnull> = recursiveCase box LanguagePrimitives.IntrinsicFunctions.UnboxFast b
   let unboxVm b = recursiveCase LanguagePrimitives.IntrinsicFunctions.UnboxFast box b
@@ -396,6 +410,7 @@ type SubModelSelectedItemLast() =
     | BaseBindingData d -> this.Base d
     | CachingData d -> this.Recursive d
     | ValidationData d -> this.Recursive d.BindingData
+    | SubModelErrorsData d -> this.Recursive d.BindingData
     | LazyData d -> this.Recursive d.BindingData
     | AlterMsgStreamData d -> this.Recursive d.BindingData
 
@@ -414,6 +429,7 @@ type FirstValidationErrors() =
     | Cached b -> this.Recursive b.Binding
     | Lazy b -> this.Recursive b.Binding
     | AlterMsgStream b -> this.Recursive b.Binding
+    | SubModelErrors b -> this.Recursive b.Binding
     | Validatation b -> b.Errors |> ValueSome
 
 
@@ -434,14 +450,323 @@ type FuncsFromSubModelSeqKeyed() =
     | BaseVmBinding b -> this.Base b
     | Cached b -> this.Recursive b.Binding
     | Validatation b -> this.Recursive b.Binding
+    | SubModelErrors b -> this.Recursive b.Binding
     | Lazy b -> this.Recursive b.Binding
     | AlterMsgStream b -> this.Recursive b.Binding
+
+
+/// The check of a sub-model binding that is marked to count the errors of its child view models.
+type ChildErrorsCheck<'model> =
+  { /// Tells whether the errors of the children count for a model of the view model.
+    Counts: 'model -> bool
+    /// Tells whether any child view model that the binding currently holds has errors.
+    AnyChildHasErrors: unit -> bool
+    /// <summary>
+    /// What <see cref="Counts"/> returned for the current model; the view model sets it when its model changes.
+    /// <see cref="INotifyDataErrorInfo.HasErrors"/> does not call <see cref="Counts"/>:
+    /// below a <see cref="VmBinding.Lazy"/> or <see cref="VmBinding.AlterMsgStream"/> layer that boxes a struct model on every read.
+    /// </summary>
+    mutable Counted: bool }
+
+
+/// <summary>
+/// Finds the children of a sub-model binding that count in <see cref="INotifyDataErrorInfo.HasErrors"/>
+/// and builds the check that tells whether the binding contributes errors to its view model.
+/// </summary>
+type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
+
+  // The view models of the F# list that the binding holds, copied once into an array:
+  // the index of a list walks it from the head, its enumerator allocates, and a list never changes
+  let mutable copiedList : objnull = null
+  let mutable copy : obj array = Array.empty
+  // The type of the collection that was last found not to be a list. It is not examined again:
+  // GetGenericTypeDefinition allocates after every garbage collection, because its cache is held weakly
+  let mutable otherType : objnull = null
+
+  let withConstantTimeIndex (vms: IReadOnlyList<obj>) : IReadOnlyList<obj> =
+    if obj.ReferenceEquals (vms, copiedList) then
+      copy
+    else
+      let vmsType = vms.GetType ()
+      if obj.ReferenceEquals (vmsType, otherType) then
+        vms
+      elif vmsType.IsGenericType && vmsType.GetGenericTypeDefinition() = typedefof<obj list> then
+        copy <- Seq.toArray vms
+        copiedList <- box vms
+        copy
+      else
+        otherType <- box vmsType
+        vms
+
+  let isViewModelWithErrors (vm: obj) =
+    match vm with
+    | :? INotifyDataErrorInfo as errorInfo -> errorInfo.HasErrors
+    | _ -> false
+
+  // A child is a view model, or the collection of view models that SubModelT.seq creates
+  let hasErrors (child: 'vm) =
+    match box child with
+    | :? INotifyDataErrorInfo as errorInfo -> errorInfo.HasErrors
+    // Arrays, lists and ObservableCollection by index: an enumerator would allocate on every read of HasErrors
+    | :? IReadOnlyList<obj> as readOnlyList ->
+      let vms = withConstantTimeIndex readOnlyList
+      let count = vms.Count
+      let mutable i = 0
+      while i < count && not (isViewModelWithErrors vms[i]) do
+        i <- i + 1
+      i < count
+    // Other collections have no index. A lazy sequence is not a collection and is not read, because reading it can create view models
+    | :? IReadOnlyCollection<obj> as vms -> Seq.exists isViewModelWithErrors vms
+    | _ -> false
+
+  // Counts of a marker below a Lazy or AlterMsgStream layer takes the model of that layer
+  let belowLayer (get: 'model -> 'layerModel) (check: ChildErrorsCheck<'layerModel>) : ChildErrorsCheck<'model> =
+    { Counts = get >> check.Counts
+      AnyChildHasErrors = check.AnyChildHasErrors
+      Counted = false }
+
+  let anyHasErrors (vms: CollectionTarget<'vm, 'vmCollection>) () =
+    // A loop over GetLength and GetAt: an enumerator would allocate on every read of HasErrors
+    let length = vms.GetLength ()
+    let mutable i = 0
+    while i < length && not (hasErrors (vms.GetAt i)) do
+      i <- i + 1
+    i < length
+
+  /// <summary>
+  /// Tells whether any child view model that the binding currently holds has errors.
+  /// <see cref="ValueNone"/> for a binding that creates no child view models.
+  /// </summary>
+  member _.Children<'model, 'msg, 't>(binding: BaseVmBinding<'model, 'msg, 't>) : (unit -> bool) voption =
+    match binding with
+    | SubModel b -> ValueSome (fun () -> match b.GetVm () with ValueSome vm -> hasErrors vm | ValueNone -> false)
+    | SubModelDialog b -> ValueSome (fun () -> match b.GetVmWinState () with WindowState.Visible vm -> hasErrors vm | WindowState.Closed -> false)
+    | SubModelWin b -> ValueSome (fun () -> match b.GetVmWinState () with WindowState.Visible vm -> hasErrors vm | WindowState.Closed -> false)
+    | SubModelSeqUnkeyed b -> ValueSome (anyHasErrors b.Vms)
+    | SubModelSeqKeyed b -> ValueSome (anyHasErrors b.Vms)
+    | OneWay _
+    | OneWaySeq _
+    | OneWaySeqGrouped _
+    | TwoWay _
+    | TwoWaySeq _
+    | Cmd _
+    | SubModelSelectedItem _ -> ValueNone
+
+  /// <summary>
+  /// The check of the binding: <see cref="ValueNone"/> when the binding has no marker for sub-model errors.
+  /// The check reads the current children on every call, so it never needs to be rebuilt when children come and go.
+  /// </summary>
+  member this.Recursive<'model, 'msg, 't>(binding: VmBinding<'model, 'msg, 't>) : ChildErrorsCheck<'model> voption =
+    match binding with
+    | BaseVmBinding _ -> ValueNone
+    | Cached b -> this.Recursive b.Binding
+    | Validatation b -> this.Recursive b.Binding
+    | Lazy b -> this.Recursive<objnull, objnull, 't> b.Binding |> ValueOption.map (belowLayer b.Get)
+    | AlterMsgStream b -> this.Recursive<objnull, objnull, 't> b.Binding |> ValueOption.map (belowLayer b.Get)
+    | SubModelErrors b ->
+      match this.Recursive b.Binding with
+      | ValueSome inner ->
+        ValueSome ({ Counts = (fun model -> b.Counts model && inner.Counts model)
+                     AnyChildHasErrors = inner.AnyChildHasErrors
+                     Counted = false } : ChildErrorsCheck<'model>)
+      | ValueNone ->
+        match this.ChildrenOf b.Binding with
+        | ValueSome anyChildHasErrors ->
+          ValueSome ({ Counts = b.Counts; AnyChildHasErrors = anyChildHasErrors; Counted = false } : ChildErrorsCheck<'model>)
+        | ValueNone ->
+          loggingArgs.log.LogError("[{BindingNameChain}] Binding {BindingName} is marked to count the errors of its child view models, but it creates none. The marker is ignored.", loggingArgs.nameChain, name)
+          ValueNone
+
+  member private this.ChildrenOf<'model, 'msg, 't>(binding: VmBinding<'model, 'msg, 't>) : (unit -> bool) voption =
+    match binding with
+    | BaseVmBinding b -> this.Children b
+    | Cached b -> this.ChildrenOf b.Binding
+    | Validatation b -> this.ChildrenOf b.Binding
+    | SubModelErrors b -> this.ChildrenOf b.Binding
+    | Lazy b -> this.ChildrenOf b.Binding
+    | AlterMsgStream b -> this.ChildrenOf b.Binding
+
+
+/// <summary>
+/// Passes the notification of a child view model that its <see cref="INotifyDataErrorInfo.HasErrors"/> changed on to the parent view model.
+/// The parent ignores it while it is constructing or updating itself,
+/// because it announces <see cref="INotifyDataErrorInfo.HasErrors"/> when it is done.
+/// </summary>
+type ChildErrorsListener(suspended: bool) =
+  let mutable suspended = suspended
+  let mutable onChanged : unit -> unit = ignore
+
+  /// <summary>
+  /// <see langword="true"/> while the parent is constructing or updating itself.
+  /// </summary>
+  member _.Suspended
+    with get () = suspended
+    and set value = suspended <- value
+
+  /// <summary>
+  /// What the parent does when a child tells it that its <see cref="INotifyDataErrorInfo.HasErrors"/> changed.
+  /// </summary>
+  member _.OnChanged
+    with set (handler: unit -> unit) = onChanged <- handler
+
+  member _.Notify () =
+    if not suspended then
+      onChanged ()
+
+
+/// <summary>
+/// Marks a view model of this library: <c>DynamicViewModel</c>, <c>ViewModelBase</c> and its subclasses.
+/// It has no members. A parent that counts the errors of a child checks for it
+/// to choose which events of the child to listen to.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A view model with this mark raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for <c>HasErrors</c>
+/// when the library changes its <see cref="INotifyDataErrorInfo.HasErrors"/>, and only once the value is final.
+/// So a parent listens to that event only. A subclass that changes the value of its override in another way
+/// raises the event itself.
+/// </para>
+/// <para>
+/// An object without the mark promises nothing: it can raise only <see cref="INotifyDataErrorInfo.ErrorsChanged"/>.
+/// So a parent listens to both events of it.
+/// </para>
+/// </remarks>
+type IAnnouncesHasErrors =
+  interface
+  end
+
+
+/// <summary>
+/// The one subscriber of a child view model, for all parents that count its errors. The events of the child keep it,
+/// and it holds the parents through <see cref="WeakReference{T}"/>: the application can keep a child view model
+/// longer than its parents, and that child then keeps neither them nor a handler for each of them.
+/// </summary>
+type ChildErrorsRelay private () =
+
+  // The relay of each child, for as long as the child lives
+  static let relays = ConditionalWeakTable<obj, ChildErrorsRelay> ()
+
+  static let isAlive (parent: WeakReference<ChildErrorsListener>) =
+    let alive, _ = parent.TryGetTarget ()
+    alive
+
+  // Replaced and never changed, so a notification walks it without a copy, although a listener of it can add a parent
+  let mutable parents : WeakReference<ChildErrorsListener> array = Array.empty
+
+  // Adds the parent unless it is there already, and drops the parents that are gone
+  member private _.Add (parent: ChildErrorsListener) =
+    let alive = parents |> Array.filter isAlive
+    let isThere =
+      alive
+      |> Array.exists (fun reference ->
+        match reference.TryGetTarget () with
+        | true, other -> obj.ReferenceEquals (other, parent)
+        | _ -> false)
+    parents <-
+      if isThere then alive
+      else [| yield! alive; yield WeakReference<ChildErrorsListener> parent |]
+
+  member private _.Notify () =
+    let current = parents
+    let mutable gone = false
+    for parent in current do
+      match parent.TryGetTarget () with
+      | true, listener -> listener.Notify ()
+      | _ -> gone <- true
+    if gone then
+      parents <- parents |> Array.filter isAlive
+
+  /// <summary>
+  /// Subscribes to the events through which the child announces a change of <see cref="INotifyDataErrorInfo.HasErrors"/>.
+  /// <see cref="IAnnouncesHasErrors"/> says which events they are.
+  /// </summary>
+  member private this.SubscribeTo (child: obj) =
+    match child with
+    | :? INotifyPropertyChanged as child ->
+      child.PropertyChanged.Add (fun args ->
+        // An empty or null name means that all properties changed
+        if String.IsNullOrEmpty args.PropertyName || args.PropertyName = "HasErrors" then
+          this.Notify ())
+    | _ -> ()
+    match child with
+    // A view model of this library: PropertyChanged above is enough, and its ErrorsChanged must not be heard,
+    // because it comes in the middle of an update, when HasErrors is not final yet. With ErrorsChanged heard:
+    //   1. An update makes the model of the child invalid. The child raises ErrorsChanged,
+    //      the parent reads HasErrors = true and announces it.
+    //   2. A later handler in the same update changes what an override of HasErrors reads,
+    //      so the child has no errors again.
+    //   3. The update ends. HasErrors of the child is false, as before the update,
+    //      so the child raises no PropertyChanged.
+    // Nothing tells the parent to read again, and the view keeps showing errors that are not there.
+    | :? IAnnouncesHasErrors -> ()
+    // Any other object can raise ErrorsChanged only
+    | :? INotifyDataErrorInfo as child -> child.ErrorsChanged.Add (fun _ -> this.Notify ())
+    | _ -> ()
+
+  /// <summary>
+  /// Tells the parent from now on when the child announces a change of <see cref="INotifyDataErrorInfo.HasErrors"/>.
+  /// The factory can return a view model again, and a parent that hears it already stays in the relay once.
+  /// </summary>
+  static member Connect (child: obj, parent: ChildErrorsListener) =
+    match relays.TryGetValue child with
+    | true, relay -> relay.Add parent
+    | _ ->
+      let relay = ChildErrorsRelay ()
+      relay.Add parent
+      // Before the subscription: an event of the child can run code of the application, which can connect the child again
+      relays.Add (child, relay)
+      relay.SubscribeTo child
+
+
+/// <summary>
+/// Gives the parent a way to hear when the <see cref="INotifyDataErrorInfo.HasErrors"/> of a child view model changes
+/// outside of its own update: a static child view model creates a validated binding on the first read of its property.
+/// </summary>
+type SubModelErrorsSubscription(loggingArgs: LoggingViewModelArgs, name: string, parent: ChildErrorsListener) =
+
+  let listenTo (vm: obj) = ChildErrorsRelay.Connect (vm, parent)
+
+  // A child is a view model, or the collection of view models that SubModelT.seq creates
+  let subscribe (child: 'vm) : 'vm =
+    match box child with
+    | :? INotifyDataErrorInfo as vm -> listenTo vm
+    | :? IReadOnlyCollection<obj> as vms -> for vm in vms do listenTo vm
+    | :? IEnumerable ->
+      loggingArgs.log.LogError("[{BindingNameChain}] Binding {BindingName} is marked to count the errors of its child view models, but its factory returns a lazy sequence, which is not read. Return a collection such as an array or a list.", loggingArgs.nameChain, name)
+    | _ -> ()
+    child
+
+  member _.Base<'model, 'msg, 't>(data: BaseBindingData<'model, 'msg, 't>) : BaseBindingData<'model, 'msg, 't> =
+    match data with
+    | SubModelData d -> SubModelData { d with CreateViewModel = d.CreateViewModel >> subscribe }
+    | SubModelDialogData d -> SubModelDialogData { d with CreateViewModel = d.CreateViewModel >> subscribe }
+    | SubModelWinData d -> SubModelWinData { d with CreateViewModel = d.CreateViewModel >> subscribe }
+    | SubModelSeqUnkeyedData d -> SubModelSeqUnkeyedData { d with CreateViewModel = d.CreateViewModel >> subscribe }
+    | SubModelSeqKeyedData d -> SubModelSeqKeyedData { d with CreateViewModel = d.CreateViewModel >> subscribe }
+    | OneWayData _
+    | OneWaySeqData _
+    | OneWaySeqGroupedData _
+    | TwoWayData _
+    | TwoWaySeqData _
+    | CmdData _
+    | SubModelSelectedItemData _ -> data
+
+  /// Wraps the creation of the view models in the binding data, so that every view model the binding creates, now and later, is subscribed.
+  member this.Recursive<'model, 'msg, 't when 'msg : not null>(data: BindingData<'model, 'msg, 't>) : BindingData<'model, 'msg, 't> =
+    match data with
+    | BaseBindingData d -> this.Base d |> BaseBindingData
+    | CachingData d -> this.Recursive d |> CachingData
+    | ValidationData d -> ValidationData { d with BindingData = this.Recursive d.BindingData }
+    | SubModelErrorsData d -> SubModelErrorsData { d with BindingData = this.Recursive d.BindingData }
+    | LazyData d -> LazyData { d with BindingData = this.Recursive d.BindingData }
+    | AlterMsgStreamData d -> AlterMsgStreamData { d with BindingData = this.Recursive d.BindingData }
 
 
 type Initialize<'t>
       (loggingArgs: LoggingViewModelArgs,
        name: string,
-       getFunctionsForSubModelSelectedItem: string -> SelectedItemBinding<obj, obj, 't, obj> voption) =
+       getFunctionsForSubModelSelectedItem: string -> SelectedItemBinding<obj, obj, 't, obj> voption,
+       childErrors: ChildErrorsListener) =
 
   let { log = log
         logPerformance = logPerformance
@@ -658,6 +983,11 @@ type Initialize<'t>
             | ValueSome inner -> fun model -> inner.Value @ d.Validate model
             | ValueNone -> d.Validate
           return b.AddValidation initialModel validate
+      | SubModelErrorsData d ->
+          // Every view model that the binding creates, now and on later updates, tells the parent when its HasErrors changes
+          let bindingData = SubModelErrorsSubscription(loggingArgs, name, childErrors).Recursive d.BindingData
+          let! b = this.Recursive(initialModel, dispatch, getRootModel, getCurrentModel, bindingData)
+          return { Binding = b; Counts = d.Counts } |> SubModelErrors
       | LazyData d ->
           let initialModel' = d.Get initialModel
           let getCurrentModel' : unit -> obj = getCurrentModel >> d.Get
@@ -865,6 +1195,7 @@ type Update<'t>
           else
             b.Errors.Value <- newErrors
             if announced then updates else ErrorsChanged name :: updates
+      | SubModelErrors b -> this.Recursive(currentModel, newModel, b.Binding)
       | Lazy b ->
           let currentModel' = currentModel |> b.Get
           let newModel' = newModel |> b.Get
@@ -930,6 +1261,7 @@ type [<Struct>] Get<'t>(nameChain: string) =
             x |> Result.iter (fun v -> b.SetCache (Some v))
             x
     | Validatation b -> this.Recursive(model, b.Binding)
+    | SubModelErrors b -> this.Recursive(model, b.Binding)
     | Lazy b -> this.Recursive(b.Get model, b.Binding)
     | AlterMsgStream b -> this.Recursive(b.Get model, b.Binding)
 
@@ -965,5 +1297,6 @@ type [<Struct>] Set<'t>(value: 't) =
         // so don't clear the cache here
         this.Recursive<'model, 'msg>(model, b.Binding)
     | Validatation b -> this.Recursive<'model, 'msg>(model, b.Binding)
+    | SubModelErrors b -> this.Recursive<'model, 'msg>(model, b.Binding)
     | Lazy b -> this.Recursive<objnull, objnull>(b.Get model, b.Binding)
     | AlterMsgStream b -> this.Recursive<objnull, objnull>(b.Get model, b.Binding)

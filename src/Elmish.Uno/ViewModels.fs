@@ -63,6 +63,9 @@ type internal ViewModelHelper<'model, 'msg> =
     /// It is rebuilt only when a binding is registered.
     /// </summary>
     ErrorCells: string list ref array
+    /// One check per sub-model binding that is marked to count the errors of its child view models.
+    /// A check reads the current children, so the array is rebuilt only when a binding is registered.
+    ChildChecks: ChildErrorsCheck<'model> array
     /// <summary>
     /// The last value of <see cref="HasErrors"/> that <see cref="INotifyPropertyChanged.PropertyChanged"/> announced.
     /// All copies of the helper share it.
@@ -78,15 +81,22 @@ type internal ViewModelHelper<'model, 'msg> =
 
   member x.HasErrors =
     // WPF calls this too often, so don't log https://github.com/elmish/Elmish.Uno/issues/354
-    // A plain loop: no Seq pipeline, no closure and no enumerator, so a call allocates nothing
+    // Plain loops: no Seq pipeline, no closure and no enumerator, so a call allocates nothing
     let cells = x.ErrorCells
     let mutable i = 0
     while i < cells.Length && cells[i].Value.IsEmpty do
       i <- i + 1
-    i < cells.Length
+    if i < cells.Length then
+      true
+    else
+      let checks = x.ChildChecks
+      let mutable j = 0
+      while j < checks.Length && not (checks[j].Counted && checks[j].AnyChildHasErrors ()) do
+        j <- j + 1
+      j < checks.Length
 
   member x.GetErrors name =
-    let name = name |> Option.ofObj |> Option.defaultValue "<null>" // entity-level errors are being requested when given null or ""  https://docs.microsoft.com/en-us/dotnet/api/system.componentmodel.inotifydataerrorinfo.geterrors#:~:text=null%20or%20Empty%2C%20to%20retrieve%20entity-level%20errors
+    let name = name |> ValueOption.ofObj |> ValueOption.defaultValue "<null>" // entity-level errors are being requested when given null or ""  https://docs.microsoft.com/en-us/dotnet/api/system.componentmodel.inotifydataerrorinfo.geterrors#:~:text=null%20or%20Empty%2C%20to%20retrieve%20entity-level%20errors
     x.LoggingArgs.log.LogTrace("[{BindingNameChain}] GetErrors {BindingName}", x.LoggingArgs.nameChain, name)
     x.ValidationErrors
     |> IReadOnlyDictionary.tryFind name
@@ -110,36 +120,56 @@ type internal ViewModelHelper<'model, 'msg> =
 
 module internal ViewModelHelper =
 
-  let create getSender args bindings validationErrors =
+  /// <summary>
+  /// Evaluates the predicate of a counted child. A view model does it when it gets the child and when its model changes,
+  /// and not on every read of <see cref="ViewModelHelper.HasErrors"/>.
+  /// The predicate is the code of the application, and it can read a property for the first time, which registers a binding.
+  /// So the view model stores its helper before this call: a helper that was taken earlier would drop that registration.
+  /// </summary>
+  let evaluateCounts model (check: ChildErrorsCheck<'model>) =
+    check.Counted <- check.Counts model
+
+  let create getSender args bindings validationErrors childChecks =
     let helper = {
       GetSender = getSender
       LoggingArgs = args.loggingArgs
       Model = args.initialModel
       ValidationErrors = validationErrors
       ErrorCells = validationErrors |> Seq.map (fun (Kvp (_, errors)) -> errors) |> Seq.toArray
+      ChildChecks = childChecks
       HasErrorsAnnounced = ref false
       HasErrorsAnnouncementsCount = ref 0
       Bindings = bindings
       PropertyChanged = Event<PropertyChangedEventHandler, PropertyChangedEventArgs>()
       ErrorsChanged = DelegateEvent<EventHandler<DataErrorsChangedEventArgs>>()
     }
+    childChecks |> Array.iter (evaluateCounts args.initialModel)
+    // A read can make a child create a validated binding that the read passed already, so it is read a second time
+    helper.HasErrors |> ignore
     // The initial value is what a listener reads on subscribing, so it is not a change
     helper.HasErrorsAnnounced.Value <- helper.HasErrors
     helper
 
   let empty getSender args =
-    create getSender args Map.empty Map.empty
+    create getSender args Map.empty Map.empty Array.empty
 
   /// Registers a binding that is created after the helper: a static view model creates a binding on the first read of its property.
-  let withBinding name binding (errors: string list ref voption) helper =
-    match errors with
-    | ValueNone ->
-      { helper with Bindings = helper.Bindings.Add (name, binding) }
-    | ValueSome errors ->
-      { helper with
-          Bindings = helper.Bindings.Add (name, binding)
-          ValidationErrors = helper.ValidationErrors.Add (name, errors)
-          ErrorCells = [| yield! helper.ErrorCells; yield errors |] }
+  /// The predicate of the child check is not evaluated here, see <see cref="evaluateCounts"/>.
+  let withBinding name binding (errors: string list ref voption) (childCheck: ChildErrorsCheck<'model> voption) helper =
+    let helper = { helper with Bindings = helper.Bindings.Add (name, binding) }
+    let helper =
+      match errors with
+      | ValueSome errors ->
+        { helper with
+            ValidationErrors = helper.ValidationErrors.Add (name, errors)
+            ErrorCells = [| yield! helper.ErrorCells; yield errors |] }
+      | ValueNone -> helper
+    match childCheck with
+    | ValueSome check -> { helper with ChildChecks = [| yield! helper.ChildChecks; yield check |] }
+    | ValueNone -> helper
+
+  let withModel newModel helper =
+    { helper with Model = newModel }
 
   let getEventsToRaise newModel helper =
     helper.Bindings
@@ -169,19 +199,33 @@ module internal ViewModelHelper =
       | CanExecuteChanged (name, cmd) -> raiseCanExecuteChanged (name, cmd))
 
   /// <summary>
+  /// The value of <see cref="ViewModelHelper.HasErrors"/>, or of its override, for a comparison with the last announced one.
+  /// A read can make a child create a validated binding after the read passed that child, so a value that differs
+  /// from the announced one is read again, and the second read has that binding. An equal value is read once.
+  /// </summary>
+  let inline currentHasErrors ([<InlineIfLambda>] readHasErrors: unit -> bool) helper =
+    let hasErrors = readHasErrors ()
+    if hasErrors = helper.HasErrorsAnnounced.Value then hasErrors else readHasErrors ()
+
+  /// <summary>
   /// Records that <see cref="INotifyPropertyChanged.PropertyChanged"/> is about to announce the given value of <see cref="ViewModelHelper.HasErrors"/>.
   /// </summary>
   let recordHasErrorsAnnouncement hasErrors helper =
     helper.HasErrorsAnnounced.Value <- hasErrors
     helper.HasErrorsAnnouncementsCount.Value <- helper.HasErrorsAnnouncementsCount.Value + 1
 
-  let private announceHasErrors hasErrors helper =
+  /// <summary>
+  /// Raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for <see cref="ViewModelHelper.HasErrors"/>, which tells
+  /// a listener to read the given value, whether it differs from the last announced one or not.
+  /// </summary>
+  let announceHasErrors hasErrors helper =
     recordHasErrorsAnnouncement hasErrors helper
     raisePropertyChanged helper (nameof helper.HasErrors)
 
   /// <summary>
   /// Raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for <see cref="ViewModelHelper.HasErrors"/> when the given value differs from the last announced one.
-  /// The view model classes call it when a binding is registered and, for a <see cref="DynamicViewModel"/>, after an update of the model.
+  /// The view model classes call it when a binding is registered, when a child tells them that it changed
+  /// and, for a <see cref="DynamicViewModel"/>, after an update of the model.
   /// The value is passed in because a <see cref="ViewModelBase"/> subclass can override <see cref="ViewModelBase.HasErrors"/>.
   /// </summary>
   let raiseHasErrorsIfChanged hasErrors helper =
@@ -226,15 +270,19 @@ type DynamicViewModel<'model, 'msg when 'model : not null and 'msg : not null>
         nameChain = nameChain
       } = loggingArgs
 
-  let (bindings, validationErrors) =
+  // Children tell the parent about HasErrors changes through this. It stays suspended until the bindings exist.
+  let childErrors = ChildErrorsListener(suspended = true)
+
+  let (bindings, validationErrors, childChecks) =
     let initializeBinding initializedBindings binding =
-      Initialize(loggingArgs, binding.Name, ViewModelHelper.getFunctionsForSubModelSelectedItem loggingArgs initializedBindings)
+      Initialize(loggingArgs, binding.Name, ViewModelHelper.getFunctionsForSubModelSelectedItem loggingArgs initializedBindings, childErrors)
         .Recursive(initialModel, dispatch, (fun () -> this |> IViewModel.currentModel :> obj), (fun () -> this |> IViewModel.currentModel), binding.Data)
 
     log.LogTrace("[{BindingNameChain}] Initializing bindings", nameChain)
 
     let bindingDict = Dictionary<string, VmBinding<'model, 'msg, objnull>>(bindings.Length)
     let validationDict = Dictionary<string, string list ref>()
+    let childCheckList = ResizeArray<ChildErrorsCheck<'model>>()
 
     let sortedBindings =
       bindings
@@ -246,12 +294,14 @@ type DynamicViewModel<'model, 'msg when 'model : not null and 'msg : not null>
         option {
           let! vmBinding = initializeBinding bindingDict b
           do bindingDict.Add(b.Name, vmBinding)
+          do SubModelErrorsCheck(loggingArgs, b.Name).Recursive(vmBinding) |> ValueOption.iter childCheckList.Add
           let! errorList = FirstValidationErrors().Recursive(vmBinding)
           do validationDict.Add(b.Name, errorList)
           return ()
         } |> Option.defaultValue ()
     (bindingDict    |> Seq.map (|KeyValue|) |> Map.ofSeq,
-     validationDict |> Seq.map (|KeyValue|) |> Map.ofSeq)
+     validationDict |> Seq.map (|KeyValue|) |> Map.ofSeq,
+     childCheckList.ToArray())
 
   let mutable helper =
     ViewModelHelper.create
@@ -259,19 +309,47 @@ type DynamicViewModel<'model, 'msg when 'model : not null and 'msg : not null>
       args
       bindings
       validationErrors
+      childChecks
+
+  let currentHasErrors () =
+    ViewModelHelper.currentHasErrors (fun () -> helper.HasErrors) helper
+
+  let raiseHasErrorsIfChanged () =
+    ViewModelHelper.raiseHasErrorsIfChanged (currentHasErrors ()) helper
+
+  do
+    childErrors.OnChanged <- raiseHasErrorsIfChanged
+    childErrors.Suspended <- false
 
   member internal _.Bindings = bindings
 
   member internal _.CurrentModel : 'model = helper.Model
 
+  interface IAnnouncesHasErrors
+
   interface IViewModel<'model, 'msg> with
     member _.CurrentModel : 'model = helper.Model
 
     member _.UpdateModel (newModel: 'model) : unit =
-      let eventsToRaise = ViewModelHelper.getEventsToRaise newModel helper
-      helper <- { helper with Model = newModel }
-      ViewModelHelper.raiseEvents eventsToRaise helper
-      ViewModelHelper.raiseHasErrorsIfChanged helper.HasErrors helper
+      // The children are updated here, and the end announces the change of HasErrors that their updates cause
+      childErrors.Suspended <- true
+      try
+        let eventsToRaise = ViewModelHelper.getEventsToRaise newModel helper
+        // A binding can be named HasErrors, and a parent reads its notification as one about the errors. So it is
+        // raised when the other events are and the errors are final, and it then announces the errors as well
+        let hasErrorsBinding = PropertyChanged (nameof helper.HasErrors)
+        let isHasErrorsBindingChanged = eventsToRaise |> List.contains hasErrorsBinding
+        helper <- helper |> ViewModelHelper.withModel newModel
+        helper.ChildChecks |> Array.iter (ViewModelHelper.evaluateCounts newModel)
+        ViewModelHelper.raiseEvents (eventsToRaise |> List.filter ((<>) hasErrorsBinding)) helper
+        // Not suspended any more: a listener of the announcement can make a child change, and the parent must hear that
+        childErrors.Suspended <- false
+        if isHasErrorsBindingChanged then
+          ViewModelHelper.announceHasErrors (currentHasErrors ()) helper
+        else
+          raiseHasErrorsIfChanged ()
+      finally
+        childErrors.Suspended <- false
 
   member internal _.TryGetMemberCore (name: string, binding: VmBinding<'model, 'msg, objnull>, result: byref<objnull>) =
     try
@@ -427,6 +505,7 @@ and GetCustomProperty(name: string) =
     | BaseVmBinding b -> this.Base(rootBinding, b)
     | Cached b -> this.Recursive(rootBinding, b.Binding)
     | Validatation b -> this.Recursive(rootBinding, b.Binding)
+    | SubModelErrors b -> this.Recursive(rootBinding, b.Binding)
     | Lazy b -> this.Recursive<'model, 'msg, objnull, objnull>(rootBinding, b.Binding)
     | AlterMsgStream b -> this.Recursive<'model, 'msg, objnull, objnull>(rootBinding, b.Binding)
 
@@ -445,8 +524,13 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
         dispatch = dispatch } = args
   let { log = log; nameChain = nameChain } = loggingArgs
 
+  // Children tell the parent about HasErrors changes through this. The property, not the helper, because a subclass can override HasErrors
+  let childErrors = ChildErrorsListener(suspended = false)
+
+  do childErrors.OnChanged <- fun () -> ViewModelHelper.raiseHasErrorsIfChanged (this.CurrentHasErrors ()) helper
+
   let initializeBinding initializedBindings binding =
-    Initialize(loggingArgs, binding.Name, ViewModelHelper.getFunctionsForSubModelSelectedItem loggingArgs initializedBindings)
+    Initialize(loggingArgs, binding.Name, ViewModelHelper.getFunctionsForSubModelSelectedItem loggingArgs initializedBindings, childErrors)
       .Recursive((this |> IViewModel.currentModel), dispatch, (fun () -> this |> IViewModel.currentModel :> obj), (fun () -> this |> IViewModel.currentModel), binding.Data)
 
   member vm.NotifyPropertyChanged (name: string) =
@@ -458,7 +542,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
     if isHasErrors || String.IsNullOrEmpty name then
       let announcementsCountBefore = helper.HasErrorsAnnouncementsCount.Value
       // An override can register a binding on this read, and the registration announces the value
-      let hasErrors = vm.HasErrors
+      let hasErrors = vm.CurrentHasErrors ()
       // A moved counter means that the read raised PropertyChanged for HasErrors already, so a notification of
       // that name would repeat it. The empty name is raised anyway: it stands for all properties, and the read
       // raised only HasErrors
@@ -488,12 +572,17 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
                 return registered |> MapOutputType.unboxVm
               | false, _ ->
                 let errors = FirstValidationErrors().Recursive(vmBinding)
-                helper <- helper |> ViewModelHelper.withBinding name (vmBinding |> MapOutputType.boxVm) errors
+                let childCheck = SubModelErrorsCheck(loggingArgs, name).Recursive(vmBinding)
+                helper <- helper |> ViewModelHelper.withBinding name (vmBinding |> MapOutputType.boxVm) errors childCheck
+                childCheck |> ValueOption.iter (ViewModelHelper.evaluateCounts helper.Model)
                 // A binding that has no errors has nothing to announce; one that has errors is new to the listeners
                 match errors with
                 | ValueSome errors when not errors.Value.IsEmpty -> ViewModelHelper.raiseEvents [ErrorsChanged name] helper
                 | _ -> ()
-                ViewModelHelper.raiseHasErrorsIfChanged vm.HasErrors helper
+                // A registration can happen inside an update, for example by the predicate of counted errors. Some
+                // errors are new then and others old, so the update announces HasErrors when it is done
+                if not childErrors.Suspended then
+                  ViewModelHelper.raiseHasErrorsIfChanged (vm.CurrentHasErrors ()) helper
                 return vmBinding
           }
           return Get(nameChain).Recursive(helper.Model, vmBinding)
@@ -546,21 +635,37 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   default _.HasErrors = helper.HasErrors
   member _.GetErrors name = helper.GetErrors name
 
+  /// <summary>
+  /// <see cref="HasErrors"/> for a comparison with the last announced value, read as <see cref="ViewModelHelper.currentHasErrors"/> says
+  /// </summary>
+  member private vm.CurrentHasErrors () =
+    ViewModelHelper.currentHasErrors (fun () -> vm.HasErrors) helper
+
+  interface IAnnouncesHasErrors
+
   interface IViewModel<'model, 'msg> with
     member _.CurrentModel = helper.Model
 
     member vm.UpdateModel(newModel: 'model) =
       // A subclass can override HasErrors, so read the property and not the helper
-      let hadErrors = vm.HasErrors
+      let hadErrors = vm.CurrentHasErrors ()
       let announcementsCountBefore = helper.HasErrorsAnnouncementsCount.Value
-      // An override can read a binding named HasErrors. The end of the update announces HasErrors,
-      // so the notification of that binding is left out
-      let eventsToRaise =
-        ViewModelHelper.getEventsToRaise newModel helper
-        |> Seq.filter ((<>) (PropertyChanged (nameof vm.HasErrors)))
-      helper <- { helper with Model = newModel }
-      ViewModelHelper.raiseEvents eventsToRaise helper
-      ViewModelHelper.raiseHasErrorsAfterUpdate hadErrors announcementsCountBefore vm.HasErrors helper
+      // The children are updated here, and the end announces the change of HasErrors that their updates cause
+      childErrors.Suspended <- true
+      try
+        // An override can read a binding named HasErrors. The end of the update announces HasErrors,
+        // so the notification of that binding is left out
+        let eventsToRaise =
+          ViewModelHelper.getEventsToRaise newModel helper
+          |> Seq.filter ((<>) (PropertyChanged (nameof vm.HasErrors)))
+        helper <- helper |> ViewModelHelper.withModel newModel
+        helper.ChildChecks |> Array.iter (ViewModelHelper.evaluateCounts newModel)
+        ViewModelHelper.raiseEvents eventsToRaise helper
+        // Not suspended any more: a listener of the announcement can make a child change, and the parent must hear that
+        childErrors.Suspended <- false
+        ViewModelHelper.raiseHasErrorsAfterUpdate hadErrors announcementsCountBefore (vm.CurrentHasErrors ()) helper
+      finally
+        childErrors.Suspended <- false
 
   interface INotifyPropertyChanged with
 #nowarn 3261 // Nullness warning
