@@ -78,7 +78,7 @@
       IsReadOnly="True"
       Visibility="{Binding TextBoxVisibility}">
       <i:Interaction.Behaviors>
-        <i:DataTriggerBehavior Binding="{Binding Visibility, ElementName=TextBox}">
+        <i:DataTriggerBehavior Binding="{Binding Visibility, ElementName=TextBox}" Value="Visible">
           <local:FocusAction />
         </i:DataTriggerBehavior>
       </i:Interaction.Behaviors>
