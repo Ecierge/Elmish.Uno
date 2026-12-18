@@ -663,9 +663,21 @@ type ChildErrorsRelay private () =
     if gone then
       parents <- parents |> Array.filter isAlive
 
-  // A view model of this library is heard through PropertyChanged only: its ErrorsChanged comes before the update
-  // is complete, and a handler of it can still change the value back. A view model of the application's own can
-  // raise only ErrorsChanged, so both are heard. Hearing a change twice is harmless: the parent announces it once
+  /// <summary>
+  /// <para>Subscribes to the events through which the child announces a change of <see cref="INotifyDataErrorInfo.HasErrors"/>.</para>
+  /// <para>
+  /// A view model of this library is not heard through <see cref="INotifyDataErrorInfo.ErrorsChanged"/>, which it raises
+  /// in the middle of an update. A parent that reads <see cref="INotifyDataErrorInfo.HasErrors"/> then can get a value
+  /// that does not last: a handler that runs later in the same update can change it back, for example by turning off
+  /// a rule of an override. The child then ends with the value that it had, so it announces nothing, and the parent
+  /// keeps the wrong one. <see cref="INotifyPropertyChanged.PropertyChanged"/> for <see cref="INotifyDataErrorInfo.HasErrors"/>
+  /// comes when the update is complete.
+  /// </para>
+  /// <para>
+  /// A view model of the application's own can raise <see cref="INotifyDataErrorInfo.ErrorsChanged"/> alone, so it is
+  /// heard through both events. Hearing a change twice is harmless, because the parent announces a value once.
+  /// </para>
+  /// </summary>
   member private this.SubscribeTo (child: obj) =
     match child with
     | :? INotifyPropertyChanged as child ->
@@ -675,6 +687,7 @@ type ChildErrorsRelay private () =
           this.Notify ())
     | _ -> ()
     match child with
+    // PropertyChanged is enough for a view model of this library, and its ErrorsChanged comes too early
     | :? IAnnouncesHasErrors -> ()
     | :? INotifyDataErrorInfo as child -> child.ErrorsChanged.Add (fun _ -> this.Notify ())
     | _ -> ()
