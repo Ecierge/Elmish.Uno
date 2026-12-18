@@ -393,6 +393,14 @@ type internal KeptChildParentVm(args: ViewModelArgs<Validity, string>, child: Ke
   member vm.Child = vm.Get (Binding.SubModelT.req (fun _ -> child) "Child" |> Binding.addSubModelErrors)
 
 /// <summary>
+/// A static view model whose child is a <see cref="ViewModelBase"/> that the test made and can update by itself.
+/// </summary>
+type internal BuiltInChildParentVm(args: ViewModelArgs<Validity, string>, child: BoundOverridingVm) =
+  inherit ViewModelBase<Validity, string>(args)
+
+  member vm.Child = vm.Get (Binding.SubModelT.req (fun _ -> child) "Child" |> Binding.addSubModelErrors)
+
+/// <summary>
 /// A static view model whose predicate of counted errors reads a validated binding of its own while the model is invalid,
 /// so evaluating the predicate can register that binding.
 /// </summary>
@@ -1485,6 +1493,25 @@ module SubModelErrors =
     parent.UpdateModel { First = Valid; Second = Invalid "wrong" }
 
     test <@ hasErrors parent @>
+    Assert.Equal<bool> ([], announced)
+
+
+  /// <summary>
+  /// A child can be updated by itself, and a handler of an earlier event of that update can change what its override
+  /// returns, so only the value at the end of the update counts. The parent must not take the one in between.
+  /// </summary>
+  [<Fact>]
+  let ``when a handler changes the overriding value of a child back during its update, the parent must not trigger PC on HasErrors`` () =
+    let child = BoundOverridingVm Valid
+    (child :> INotifyDataErrorInfo).HasErrors |> ignore // the child registers the binding that its override reads
+    let parent = BuiltInChildParentVm(args Valid, child)
+    parent.Child |> ignore
+    let announced = hasErrorsAnnouncements parent
+    (child :> INotifyDataErrorInfo).ErrorsChanged.Add (fun _ -> child.Enabled <- false)
+
+    child.UpdateModel (Invalid "wrong")
+
+    test <@ hasErrors parent = false @>
     Assert.Equal<bool> ([], announced)
 
 

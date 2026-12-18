@@ -318,6 +318,8 @@ type DynamicViewModel<'model, 'msg when 'model : not null and 'msg : not null>
 
   member internal _.CurrentModel : 'model = helper.Model
 
+  interface IAnnouncesHasErrors
+
   interface IViewModel<'model, 'msg> with
     member _.CurrentModel : 'model = helper.Model
 
@@ -624,6 +626,8 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   /// </summary>
   member private vm.CurrentHasErrors () =
     ViewModelHelper.currentHasErrors (fun () -> vm.HasErrors) helper
+
+  interface IAnnouncesHasErrors
 
   interface IViewModel<'model, 'msg> with
     member _.CurrentModel = helper.Model

@@ -615,6 +615,15 @@ type ChildErrorsListener(suspended: bool) =
 
 
 /// <summary>
+/// A view model of this library. It raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for
+/// <see cref="INotifyDataErrorInfo.HasErrors"/> when the value changed, after its update or registration is complete.
+/// </summary>
+type IAnnouncesHasErrors =
+  interface
+  end
+
+
+/// <summary>
 /// The one subscriber of a child view model, for all parents that count its errors. The events of the child keep it,
 /// and it holds the parents through <see cref="WeakReference{T}"/>: the application can keep a child view model
 /// longer than its parents, and that child then keeps neither them nor a handler for each of them.
@@ -654,8 +663,9 @@ type ChildErrorsRelay private () =
     if gone then
       parents <- parents |> Array.filter isAlive
 
-  // Both notifications: ViewModelBase raises both, and a view model of the application's own can raise
-  // only ErrorsChanged. Hearing a change twice is harmless, because the parent announces a value once
+  // A view model of this library is heard through PropertyChanged only: its ErrorsChanged comes before the update
+  // is complete, and a handler of it can still change the value back. A view model of the application's own can
+  // raise only ErrorsChanged, so both are heard. Hearing a change twice is harmless: the parent announces it once
   member private this.SubscribeTo (child: obj) =
     match child with
     | :? INotifyPropertyChanged as child ->
@@ -665,6 +675,7 @@ type ChildErrorsRelay private () =
           this.Notify ())
     | _ -> ()
     match child with
+    | :? IAnnouncesHasErrors -> ()
     | :? INotifyDataErrorInfo as child -> child.ErrorsChanged.Add (fun _ -> this.Notify ())
     | _ -> ()
 
