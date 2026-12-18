@@ -713,6 +713,29 @@ module TwoWayValidate =
     test <@ vm.Dispatches = [set p m; set p m] @>
 
 
+  /// The shape of a throttled two-way binding that an application adds the errors of a server to.
+  [<Fact>]
+  let ``when a validation is added to a validated binding, must return the errors of both validations`` () =
+    let name = "Value"
+    let validateFirst pair = Validity.tryError pair.First
+    let validateSecond pair = Validity.errors pair.Second
+    let binding =
+      twoWayValidate name (fun _ -> "") (fun _ _ -> "") validateFirst
+      |> Binding.alterMsgStream id
+      |> Binding.addValidation validateSecond
+    let vm = TestVm({ First = Invalid "inner"; Second = Valid }, binding)
+    let vm' = vm :> INotifyDataErrorInfo
+    let errors () = vm'.GetErrors name |> Seq.cast<string> |> Seq.toList
+
+    test <@ vm'.HasErrors @>
+    test <@ errors () = [ "inner" ] @>
+
+    vm.UpdateModel { First = Invalid "inner"; Second = Invalid "outer" }
+
+    test <@ errors () = [ "inner"; "outer" ] @>
+    test <@ vm.NumEcTriggersFor name = 1 @>
+
+
   [<Property>]
   let ``when model is updated, should trigger ErrorsChanged iff the value returned by validate changes``
       ([<IdentifierName>] name: string) (m1: int) (m2: int) =
@@ -820,14 +843,10 @@ module TwoWayValidate =
   let ``HasErrors must not allocate`` (hasErrors: bool) =
     let get _ = ""
     let set _ _ = ""
-    let validate validity =
-      match validity with
-      | Valid -> ValueNone
-      | Invalid error -> ValueSome error
     let validateNever _ = ValueNone
     let bindings =
       [ twoWayValidate "First" get set validateNever
-        twoWayValidate "Second" get set validate
+        twoWayValidate "Second" get set Validity.tryError
         twoWayValidate "Third" get set validateNever ]
     let model = if hasErrors then Invalid "wrong" else Valid
     let vm = TestVm(model, bindings) :> INotifyDataErrorInfo

@@ -1,4 +1,5 @@
 #### Unreleased
+* A binding with several validations, such as `twoWayValidate` followed by `Binding.addValidation`, reports the errors of all of them. Only the errors of the outermost one reached `INotifyDataErrorInfo`, so a `twoWayValidate` binding lost its own validation when another one was added to it.
 * **Breaking:** `INotifyDataErrorInfo.HasErrors` of a `ViewModelBase` returns the virtual `HasErrors`. An override that reads the value through `INotifyDataErrorInfo` now calls itself and overflows the stack: use `base.HasErrors` instead.
 * `HasErrors` does not allocate anymore, and a `ViewModelBase` raises `PropertyChanged` for it with the same logic as a `DynamicViewModel`: from the virtual `HasErrors` that a subclass can override. The first read of a validated property raises `ErrorsChanged` only when the binding has errors.
 * `ViewModelBase.Get` and `Set` receive the member name from F# callers, so `base.Get() factory` and `base.Set(value) factory` work from F#.
