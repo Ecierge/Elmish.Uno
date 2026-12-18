@@ -411,6 +411,30 @@ type internal PredicateReadingVm(args: ViewModelArgs<Validity, string>) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// <summary>
+/// A static view model whose own errors give way to those of its child: the predicate counts the child
+/// while the own value is valid, and then it reads a property that nothing has read before.
+/// </summary>
+type internal HandoverVm(args: ViewModelArgs<ValidityPair, string>) =
+  inherit ViewModelBase<ValidityPair, string>(args)
+
+  member vm.Own =
+    vm.Get (Binding.OneWayT.id "Own" |> Binding.addValidation (fun (pair: ValidityPair) -> Validity.errors pair.First))
+
+  member vm.Other = vm.Get (Binding.OneWayT.id "Other")
+
+  member vm.Child =
+    vm.Get (
+      Binding.SubModelT.req ChildVm "Child"
+      |> Binding.mapModel (fun (pair: ValidityPair) -> pair.Second)
+      |> Binding.addSubModelErrorsWhen (fun pair ->
+        let counts = pair.First = Valid
+        if counts then
+          vm.Other |> ignore
+        counts))
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
 [<AutoOpen>]
 module Helpers =
 
@@ -1444,6 +1468,24 @@ module SubModelErrors =
     test <@ child.HasErrorsReads = 2 @>
     GC.KeepAlive first
     GC.KeepAlive second
+
+
+  /// <summary>
+  /// The errors pass from the parent to its child in one update, so <see cref="INotifyDataErrorInfo.HasErrors"/>
+  /// stays <see langword="true"/>. The predicate reads a new property in the middle of that update,
+  /// when the own errors are gone already and those of the child do not count yet.
+  /// </summary>
+  [<Fact>]
+  let ``when an update moves the errors to a child and the predicate reads a new property, must not trigger PC on HasErrors`` () =
+    let parent = HandoverVm(args { First = Invalid "wrong"; Second = Invalid "wrong" })
+    parent.Own |> ignore
+    parent.Child.Value |> ignore // the child registers its validation
+    let announced = hasErrorsAnnouncements parent
+
+    parent.UpdateModel { First = Valid; Second = Invalid "wrong" }
+
+    test <@ hasErrors parent @>
+    Assert.Equal<bool> ([], announced)
 
 
   /// A child that the application keeps must not keep its parents alive with it.

@@ -563,7 +563,10 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
                 match errors with
                 | ValueSome errors when not errors.Value.IsEmpty -> ViewModelHelper.raiseEvents [ErrorsChanged name] helper
                 | _ -> ()
-                ViewModelHelper.raiseHasErrorsIfChanged (vm.CurrentHasErrors ()) helper
+                // A registration can happen inside an update, for example by the predicate of counted errors. Some
+                // errors are new then and others old, so the update announces HasErrors when it is done
+                if not childErrors.Suspended then
+                  ViewModelHelper.raiseHasErrorsIfChanged (vm.CurrentHasErrors ()) helper
                 return vmBinding
           }
           return Get(nameChain).Recursive(helper.Model, vmBinding)
