@@ -214,7 +214,11 @@ module internal ViewModelHelper =
     helper.HasErrorsAnnounced.Value <- hasErrors
     helper.HasErrorsAnnouncementsCount.Value <- helper.HasErrorsAnnouncementsCount.Value + 1
 
-  let private announceHasErrors hasErrors helper =
+  /// <summary>
+  /// Raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for <see cref="ViewModelHelper.HasErrors"/>, which tells
+  /// a listener to read the given value, whether it differs from the last announced one or not.
+  /// </summary>
+  let announceHasErrors hasErrors helper =
     recordHasErrorsAnnouncement hasErrors helper
     raisePropertyChanged helper (nameof helper.HasErrors)
 
@@ -307,8 +311,11 @@ type DynamicViewModel<'model, 'msg when 'model : not null and 'msg : not null>
       validationErrors
       childChecks
 
+  let currentHasErrors () =
+    ViewModelHelper.currentHasErrors (fun () -> helper.HasErrors) helper
+
   let raiseHasErrorsIfChanged () =
-    ViewModelHelper.raiseHasErrorsIfChanged (ViewModelHelper.currentHasErrors (fun () -> helper.HasErrors) helper) helper
+    ViewModelHelper.raiseHasErrorsIfChanged (currentHasErrors ()) helper
 
   do
     childErrors.OnChanged <- raiseHasErrorsIfChanged
@@ -328,12 +335,19 @@ type DynamicViewModel<'model, 'msg when 'model : not null and 'msg : not null>
       childErrors.Suspended <- true
       try
         let eventsToRaise = ViewModelHelper.getEventsToRaise newModel helper
+        // A binding can be named HasErrors, and a parent reads its notification as one about the errors. So it is
+        // raised when the other events are and the errors are final, and it then announces the errors as well
+        let hasErrorsBinding = PropertyChanged (nameof helper.HasErrors)
+        let isHasErrorsBindingChanged = eventsToRaise |> List.contains hasErrorsBinding
         helper <- helper |> ViewModelHelper.withModel newModel
         helper.ChildChecks |> Array.iter (ViewModelHelper.evaluateCounts newModel)
-        ViewModelHelper.raiseEvents eventsToRaise helper
+        ViewModelHelper.raiseEvents (eventsToRaise |> List.filter ((<>) hasErrorsBinding)) helper
         // Not suspended any more: a listener of the announcement can make a child change, and the parent must hear that
         childErrors.Suspended <- false
-        raiseHasErrorsIfChanged ()
+        if isHasErrorsBindingChanged then
+          ViewModelHelper.announceHasErrors (currentHasErrors ()) helper
+        else
+          raiseHasErrorsIfChanged ()
       finally
         childErrors.Suspended <- false
 

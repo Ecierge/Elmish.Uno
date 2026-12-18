@@ -1439,6 +1439,50 @@ module SubModelErrors =
     Assert.Equal<bool> ([ false ], announced)
 
 
+  /// Bindings whose names put the notification of the binding named HasErrors before those of the validation,
+  /// and whose values change independently of each other
+  let private bindingsWithHasErrors : Binding<ValidityPair, string> list =
+    [ Binding.OneWayT.id "HasErrors" |> Binding.mapModel (fun (pair: ValidityPair) -> pair.First) |> Binding.boxT
+      Binding.OneWayT.id "Own" |> Binding.addValidation (fun (pair: ValidityPair) -> Validity.errors pair.Second) |> Binding.boxT ]
+
+  let private argsOf (model: ValidityPair) : ViewModelArgs<ValidityPair, string> =
+    { initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none }
+
+
+  /// <summary>
+  /// A parent reads the notification of a binding named HasErrors as one about the errors. A handler of a later event
+  /// of the same update can still change the errors back, so the parent must not take the value in between.
+  /// </summary>
+  [<Fact>]
+  let ``when a child has a binding named HasErrors and a handler changes its errors back during an update, the parent must not trigger PC on HasErrors`` () =
+    let model = { First = Valid; Second = Valid }
+    let child = DynamicViewModel<ValidityPair, string>(argsOf model, bindingsWithHasErrors)
+    let counted = Binding.SubModelT.req (fun _ -> child) "Child" |> Binding.addSubModelErrors |> Binding.boxT
+    let parent = DynamicViewModel<ValidityPair, string>(argsOf model, [ counted ])
+    let announced = hasErrorsAnnouncements parent
+    (child :> INotifyDataErrorInfo).ErrorsChanged.Add (fun _ ->
+      if hasErrors child then
+        IViewModel.updateModel (child, { First = Invalid "shown"; Second = Valid }))
+
+    IViewModel.updateModel (child, { First = Invalid "shown"; Second = Invalid "wrong" })
+
+    test <@ hasErrors parent = false @>
+    Assert.Equal<bool> ([], announced)
+
+
+  /// The notification of a binding named HasErrors and that of the errors have one name, so one of them is enough.
+  [<Fact>]
+  let ``when a binding named HasErrors or the errors change, must trigger PC on HasErrors once per update`` () =
+    let vm = DynamicViewModel<ValidityPair, string>(argsOf { First = Valid; Second = Valid }, bindingsWithHasErrors)
+    let announced = hasErrorsAnnouncements vm
+
+    IViewModel.updateModel (vm, { First = Invalid "shown"; Second = Invalid "wrong" }) // both change
+    IViewModel.updateModel (vm, { First = Invalid "other"; Second = Invalid "wrong" }) // only the binding
+    IViewModel.updateModel (vm, { First = Invalid "other"; Second = Valid }) // only the errors
+
+    Assert.Equal<bool> ([ true; true; false ], announced)
+
+
   /// A marker in the wrong place would silently do nothing, so the view model logs an error that names the binding.
   [<Fact>]
   let ``when the marker is on a binding that creates no child view models, it must be ignored and an error must be logged`` () =
