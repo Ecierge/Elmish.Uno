@@ -39,6 +39,7 @@
       <samples:SampleItem Title="SubModelOpt" />
       <samples:SampleItem Title="SubModelSelectedItem" />
       <samples:SampleItem Title="SubModelSeq" />
+      <samples:SampleItem Title="SubModelErrors" />
       <samples:SampleItem Title="UiBoundCmdParam" />
       <samples:SampleItem Title="Validation" />
       <samples:SampleItem Title="FileDialogs" />

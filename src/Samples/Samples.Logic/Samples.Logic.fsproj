@@ -21,6 +21,7 @@
     <Compile Include="SubModelSelectedItem.fs" />
     <Compile Include="SubModelSelectedItem.Cascading.fs" />
     <Compile Include="SubModelSeq.fs" />
+    <Compile Include="SubModelErrors.fs" />
     <Compile Include="UiBoundCmdParam.fs" />
     <Compile Include="Validation.fs" />
     <Compile Include="FileDialogs.fs" />

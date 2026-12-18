@@ -1,0 +1,42 @@
+﻿<Page
+  x:Class="Elmish.Uno.Samples.SubModelErrors.SubModelErrorsPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:ctrl="using:Elmish.Uno.Samples.Controls"
+  xmlns:utoolkit="using:Uno.UI.Toolkit"
+  Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+  <StackPanel
+    utoolkit:VisibleBoundsPadding.PaddingMask="All"
+    MinWidth="300"
+    Margin="0,25,0,0"
+    HorizontalAlignment="Center"
+    VerticalAlignment="Top"
+    Spacing="12">
+
+    <!-- Each of the two forms has a view model of its own, which validates the name -->
+    <ctrl:ValidationControl
+      DataContext="{Binding Guest}"
+      PropertyName="Name"
+      ErrorContentStyle="{StaticResource TextBoxErrorStyle}"
+      ErrorItemTemplate="{StaticResource ErrorItemTemplate}">
+      <TextBox Header="Guest" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+    </ctrl:ValidationControl>
+
+    <CheckBox Content="Business trip" IsChecked="{Binding IsBusinessTrip, Mode=TwoWay}" />
+
+    <ctrl:ValidationControl
+      DataContext="{Binding Company}"
+      PropertyName="Name"
+      ErrorContentStyle="{StaticResource TextBoxErrorStyle}"
+      ErrorItemTemplate="{StaticResource ErrorItemTemplate}">
+      <TextBox Header="Company" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+    </ctrl:ValidationControl>
+
+    <!-- HasErrors of the whole form counts the errors of the forms in it -->
+    <StackPanel Orientation="Horizontal" Spacing="4">
+      <TextBlock Text="The form has errors:" />
+      <TextBlock Text="{Binding HasErrors}" />
+    </StackPanel>
+  </StackPanel>
+</Page>
