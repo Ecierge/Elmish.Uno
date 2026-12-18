@@ -34,19 +34,6 @@
     <PackageReference Include="CommunityToolkit.WinUI.Triggers" />
   </ItemGroup>
   <Choose>
-    <When Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
-      <ItemGroup>
-        <PackageReference Include="Xamarin.AndroidX.Activity" />
-        <PackageReference Include="Xamarin.AndroidX.AppCompat" />
-        <PackageReference Include="Xamarin.AndroidX.Core" />
-        <PackageReference Include="Xamarin.AndroidX.Fragment" />
-        <PackageReference Include="Xamarin.AndroidX.Legacy.Support.V4" />
-        <PackageReference Include="Xamarin.AndroidX.RecyclerView" />
-        <PackageReference Include="Xamarin.AndroidX.SwipeRefreshLayout" />
-        <PackageReference Include="Xamarin.Google.Android.Material" />
-        <PackageReference Include="Uno.UniversalImageLoader" />
-      </ItemGroup>
-    </When>
     <When Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
       <PropertyGroup>
         <MtouchExtraArgs>$(MtouchExtraArgs) --setenv=MONO_GC_PARAMS=soft-heap-limit=512m,nursery-size=64m,evacuation-threshold=66,major=marksweep,concurrent-sweep</MtouchExtraArgs>
@@ -81,6 +68,6 @@
   <Import Project="..\Samples.Shared\base.props" />
 
   <Target Name="ValidateOverrides" BeforeTargets="Restore;_CheckForUnsupportedTargetFramework" Condition="'$(OverrideTargetFramework)' != ''">
-    <Error Text="OverrideTargetFramework set to '$(OverrideTargetFramework)' is missing valid target. Set OverrideTargetFramework to one of the TargetFrameworks for this project or skip building this project (eg unload the project in Visual Studio)" Condition="$(OverrideTargetFramework.Contains('windows10')) or !$(OverrideTargetFrameork.Contains('-'))" />
+    <Error Text="OverrideTargetFramework set to '$(OverrideTargetFramework)' is missing valid target. Set OverrideTargetFramework to one of the TargetFrameworks for this project or skip building this project (eg unload the project in Visual Studio)" Condition="$(OverrideTargetFramework.Contains('windows10')) or !$(OverrideTargetFramework.Contains('-'))" />
   </Target>
 </Project>
