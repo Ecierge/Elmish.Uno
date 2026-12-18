@@ -187,7 +187,7 @@ module internal ViewModelHelper =
       PropertyChanged = Event<PropertyChangedEventHandler, PropertyChangedEventArgs>()
       ErrorsChanged = DelegateEvent<EventHandler<DataErrorsChangedEventArgs>>()
     }
-    Array.iter (evaluateCounts args.initialModel) childChecks
+    childChecks |> Array.iter (evaluateCounts args.initialModel)
     // A read can make a child create a validated binding that the read passed already, so it is read a second time
     helper.HasErrors |> ignore
     // The initial value is what a listener reads on subscribing, so it is not a change
@@ -371,7 +371,7 @@ type DynamicViewModel<'model, 'msg when 'model : not null and 'msg : not null>
       try
         let eventsToRaise = ViewModelHelper.getEventsToRaise newModel helper
         helper <- helper |> ViewModelHelper.withModel newModel
-        Array.iter (ViewModelHelper.evaluateCounts newModel) helper.ChildChecks
+        helper.ChildChecks |> Array.iter (ViewModelHelper.evaluateCounts newModel)
         ViewModelHelper.raiseEvents eventsToRaise helper
         // Not suspended any more: a listener of the announcement can make a child change, and the parent must hear that
         childErrors.Suspended <- false
@@ -682,7 +682,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
           ViewModelHelper.getEventsToRaise newModel helper
           |> Seq.filter ((<>) (PropertyChanged (nameof vm.HasErrors)))
         helper <- helper |> ViewModelHelper.withModel newModel
-        Array.iter (ViewModelHelper.evaluateCounts newModel) helper.ChildChecks
+        helper.ChildChecks |> Array.iter (ViewModelHelper.evaluateCounts newModel)
         ViewModelHelper.raiseEvents eventsToRaise helper
         // Not suspended any more: a listener of the announcement can make a child change, and the parent must hear that
         childErrors.Suspended <- false
