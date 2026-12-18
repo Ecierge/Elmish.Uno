@@ -21,7 +21,7 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Samples.Wasm", "src\Samples
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Samples.Mobile", "src\Samples\Samples.Mobile\Samples.Mobile.csproj", "{DE4B728F-A8E4-4BCD-9D0B-C1DA540AD1B3}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Samples.Skia.Gtk", "src\Samples\Samples.Skia.Gtk\Samples.Skia.Gtk.csproj", "{55DD82A5-DF1C-4FDA-B128-3E59B05C73B8}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Samples.Desktop", "src\Samples\Samples.Desktop\Samples.Desktop.csproj", "{55DD82A5-DF1C-4FDA-B128-3E59B05C73B8}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Samples", "src\Samples\Samples\Samples.csproj", "{7BD30006-FE49-4AF4-A0CA-E2F500388F5E}"
 EndProject

@@ -4,7 +4,6 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
   xmlns:i="using:Microsoft.Xaml.Interactivity"
-  xmlns:ie="using:Microsoft.Xaml.Interactions.Core"
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
   xmlns:samples="using:Elmish.Uno.Samples"
   xmlns:utoolkit="using:Uno.UI.Toolkit"
@@ -51,9 +50,9 @@
 
       <!-- Shell implements INavigate which does not support parameter -->
       <!--<i:Interaction.Behaviors>
-        <ie:EventTriggerBehavior EventName="SelectionChanged">
-          <ie:NavigateToPageAction TargetPage="{Binding SelectedValue, ElementName=SamplesListView}" />
-        </ie:EventTriggerBehavior>
+        <i:EventTriggerBehavior EventName="SelectionChanged">
+          <i:NavigateToPageAction TargetPage="{Binding SelectedValue, ElementName=SamplesListView}" />
+        </i:EventTriggerBehavior>
       </i:Interaction.Behaviors>-->
     </ListView>
   </Grid>
