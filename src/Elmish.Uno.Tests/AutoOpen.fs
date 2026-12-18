@@ -67,6 +67,12 @@ type Validity =
 
 module Validity =
 
+  /// The error of a model, as the validation of a two-way binding returns it
+  let tryError validity =
+    match validity with
+    | Valid -> ValueNone
+    | Invalid error -> ValueSome error
+
   /// The errors of a model, as the validation of a binding returns them
   let errors validity =
     match validity with
