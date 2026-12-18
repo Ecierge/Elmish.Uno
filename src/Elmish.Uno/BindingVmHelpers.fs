@@ -5,6 +5,7 @@ open System.Collections
 open System.Collections.Generic
 open System.Collections.Specialized
 open System.ComponentModel
+open System.Runtime.CompilerServices
 open Microsoft.Extensions.Logging
 open Microsoft.UI.Xaml
 open Microsoft.UI.Xaml.Controls
@@ -587,34 +588,108 @@ type SubModelErrorsCheck(loggingArgs: LoggingViewModelArgs, name: string) =
 
 
 /// <summary>
-/// Gives the parent a way to hear when the <see cref="INotifyDataErrorInfo.HasErrors"/> of a child view model changes
-/// outside of its own update: a static child view model creates a validated binding on the first read of its property.
+/// Passes the notification of a child view model that its <see cref="INotifyDataErrorInfo.HasErrors"/> changed on to the parent view model.
+/// The parent ignores it while it is constructing or updating itself,
+/// because it announces <see cref="INotifyDataErrorInfo.HasErrors"/> when it is done.
 /// </summary>
-type SubModelErrorsSubscription(loggingArgs: LoggingViewModelArgs, name: string, onChildHasErrorsChanged: unit -> unit) =
+type ChildErrorsListener(suspended: bool) =
+  let mutable suspended = suspended
+  let mutable onChanged : unit -> unit = ignore
 
-  // One handler of each kind for all view models of the binding, removed before it is added: the factory can
-  // return a view model again, and one handler more for every time would make the parent compare that often
-  let onPropertyChanged =
-    PropertyChangedEventHandler (fun _ args ->
-      // An empty or null name means that all properties changed
-      if String.IsNullOrEmpty args.PropertyName || args.PropertyName = "HasErrors" then
-        onChildHasErrorsChanged ())
+  /// <summary>
+  /// <see langword="true"/> while the parent is constructing or updating itself.
+  /// </summary>
+  member _.Suspended
+    with get () = suspended
+    and set value = suspended <- value
 
-  let onErrorsChanged = EventHandler<DataErrorsChangedEventArgs> (fun _ _ -> onChildHasErrorsChanged ())
+  /// <summary>
+  /// What the parent does when a child tells it that its <see cref="INotifyDataErrorInfo.HasErrors"/> changed.
+  /// </summary>
+  member _.OnChanged
+    with set (handler: unit -> unit) = onChanged <- handler
+
+  member _.Notify () =
+    if not suspended then
+      onChanged ()
+
+
+/// <summary>
+/// The one subscriber of a child view model, for all parents that count its errors. The events of the child keep it,
+/// and it holds the parents through <see cref="WeakReference{T}"/>: the application can keep a child view model
+/// longer than its parents, and that child then keeps neither them nor a handler for each of them.
+/// </summary>
+type ChildErrorsRelay private () =
+
+  // The relay of each child, for as long as the child lives
+  static let relays = ConditionalWeakTable<obj, ChildErrorsRelay> ()
+
+  static let isAlive (parent: WeakReference<ChildErrorsListener>) =
+    let alive, _ = parent.TryGetTarget ()
+    alive
+
+  // Replaced and never changed, so a notification walks it without a copy, although a listener of it can add a parent
+  let mutable parents : WeakReference<ChildErrorsListener> array = Array.empty
+
+  // Adds the parent unless it is there already, and drops the parents that are gone
+  member private _.Add (parent: ChildErrorsListener) =
+    let alive = parents |> Array.filter isAlive
+    let isThere =
+      alive
+      |> Array.exists (fun reference ->
+        match reference.TryGetTarget () with
+        | true, other -> obj.ReferenceEquals (other, parent)
+        | _ -> false)
+    parents <-
+      if isThere then alive
+      else [| yield! alive; yield WeakReference<ChildErrorsListener> parent |]
+
+  member private _.Notify () =
+    let current = parents
+    let mutable gone = false
+    for parent in current do
+      match parent.TryGetTarget () with
+      | true, listener -> listener.Notify ()
+      | _ -> gone <- true
+    if gone then
+      parents <- parents |> Array.filter isAlive
 
   // Both notifications: ViewModelBase raises both, and a view model of the application's own can raise
   // only ErrorsChanged. Hearing a change twice is harmless, because the parent announces a value once
-  let listenTo (vm: obj) =
-    match vm with
+  member private this.SubscribeTo (child: obj) =
+    match child with
     | :? INotifyPropertyChanged as child ->
-      child.PropertyChanged.RemoveHandler onPropertyChanged
-      child.PropertyChanged.AddHandler onPropertyChanged
+      child.PropertyChanged.Add (fun args ->
+        // An empty or null name means that all properties changed
+        if String.IsNullOrEmpty args.PropertyName || args.PropertyName = "HasErrors" then
+          this.Notify ())
     | _ -> ()
-    match vm with
-    | :? INotifyDataErrorInfo as child ->
-      child.ErrorsChanged.RemoveHandler onErrorsChanged
-      child.ErrorsChanged.AddHandler onErrorsChanged
+    match child with
+    | :? INotifyDataErrorInfo as child -> child.ErrorsChanged.Add (fun _ -> this.Notify ())
     | _ -> ()
+
+  /// <summary>
+  /// Tells the parent from now on when the child announces a change of <see cref="INotifyDataErrorInfo.HasErrors"/>.
+  /// The factory can return a view model again, and a parent that hears it already stays in the relay once.
+  /// </summary>
+  static member Connect (child: obj, parent: ChildErrorsListener) =
+    match relays.TryGetValue child with
+    | true, relay -> relay.Add parent
+    | _ ->
+      let relay = ChildErrorsRelay ()
+      relay.Add parent
+      // Before the subscription: an event of the child can run code of the application, which can connect the child again
+      relays.Add (child, relay)
+      relay.SubscribeTo child
+
+
+/// <summary>
+/// Gives the parent a way to hear when the <see cref="INotifyDataErrorInfo.HasErrors"/> of a child view model changes
+/// outside of its own update: a static child view model creates a validated binding on the first read of its property.
+/// </summary>
+type SubModelErrorsSubscription(loggingArgs: LoggingViewModelArgs, name: string, parent: ChildErrorsListener) =
+
+  let listenTo (vm: obj) = ChildErrorsRelay.Connect (vm, parent)
 
   // A child is a view model, or the collection of view models that SubModelT.seq creates
   let subscribe (child: 'vm) : 'vm =
@@ -656,7 +731,7 @@ type Initialize<'t>
       (loggingArgs: LoggingViewModelArgs,
        name: string,
        getFunctionsForSubModelSelectedItem: string -> SelectedItemBinding<obj, obj, 't, obj> voption,
-       getOnChildHasErrorsChanged: unit -> (unit -> unit)) =
+       childErrors: ChildErrorsListener) =
 
   let { log = log
         logPerformance = logPerformance
@@ -875,7 +950,7 @@ type Initialize<'t>
           return b.AddValidation initialModel validate
       | SubModelErrorsData d ->
           // Every view model that the binding creates, now and on later updates, tells the parent when its HasErrors changes
-          let bindingData = SubModelErrorsSubscription(loggingArgs, name, getOnChildHasErrorsChanged ()).Recursive d.BindingData
+          let bindingData = SubModelErrorsSubscription(loggingArgs, name, childErrors).Recursive d.BindingData
           let! b = this.Recursive(initialModel, dispatch, getRootModel, getCurrentModel, bindingData)
           return { Binding = b; Counts = d.Counts } |> SubModelErrors
       | LazyData d ->

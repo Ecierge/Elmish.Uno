@@ -345,14 +345,22 @@ type internal SiblingsVm(args: ViewModelArgs<Validity, string>) =
 /// and that counts how often its <see cref="INotifyDataErrorInfo.HasErrors"/> is read.
 /// </summary>
 type internal KeptChildVm() =
-  let propertyChanged = Event<PropertyChangedEventHandler, PropertyChangedEventArgs>()
-  let errorsChanged = DelegateEvent<EventHandler<DataErrorsChangedEventArgs>>()
+  // Lists and not events, so that a test can count the handlers
+  let propertyChangedHandlers = ResizeArray<PropertyChangedEventHandler>()
+  let errorsChangedHandlers = ResizeArray<EventHandler<DataErrorsChangedEventArgs>>()
 
   member val HasErrorsReads = 0 with get, set
 
-  member vm.RaisePropertyChanged (name: string) = propertyChanged.Trigger(vm, PropertyChangedEventArgs name)
+  member _.PropertyChangedHandlerCount = propertyChangedHandlers.Count
+  member _.ErrorsChangedHandlerCount = errorsChangedHandlers.Count
 
-  member vm.RaiseErrorsChanged (name: string) = errorsChanged.Trigger [| box vm; box (DataErrorsChangedEventArgs name) |]
+  member vm.RaisePropertyChanged (name: string) =
+    for handler in propertyChangedHandlers.ToArray () do
+      handler.Invoke (vm, PropertyChangedEventArgs name)
+
+  member vm.RaiseErrorsChanged (name: string) =
+    for handler in errorsChangedHandlers.ToArray () do
+      handler.Invoke (vm, DataErrorsChangedEventArgs name)
 
   interface IViewModel<Validity, string> with
     member _.CurrentModel = Valid
@@ -360,11 +368,17 @@ type internal KeptChildVm() =
 
   interface INotifyPropertyChanged with
     [<CLIEvent>]
-    member _.PropertyChanged = propertyChanged.Publish
+    member _.PropertyChanged =
+      { new IDelegateEvent<PropertyChangedEventHandler> with
+          member _.AddHandler handler = propertyChangedHandlers.Add handler
+          member _.RemoveHandler handler = propertyChangedHandlers.Remove handler |> ignore }
 
   interface INotifyDataErrorInfo with
     [<CLIEvent>]
-    member _.ErrorsChanged = errorsChanged.Publish
+    member _.ErrorsChanged =
+      { new IDelegateEvent<EventHandler<DataErrorsChangedEventArgs>> with
+          member _.AddHandler handler = errorsChangedHandlers.Add handler
+          member _.RemoveHandler handler = errorsChangedHandlers.Remove handler |> ignore }
     member vm.HasErrors =
       vm.HasErrorsReads <- vm.HasErrorsReads + 1
       false
@@ -1394,6 +1408,42 @@ module SubModelErrors =
     else
       let bindings = [ Binding.SubModelT.req (fun _ -> child) "Child" |> Binding.addSubModelErrors |> Binding.boxT ]
       WeakReference (DynamicViewModel<Validity, string>(args Valid, bindings))
+
+
+  /// <summary>
+  /// A child that the application keeps gets one parent after another. One handler of each of its events serves
+  /// all of them, because a handler for each parent would stay on the child after the parent is gone.
+  /// </summary>
+  [<Fact>]
+  let ``when a child gets one parent after another, it must keep one handler of each event`` () =
+    let child = KeptChildVm()
+
+    for isStatic in [ true; false; true ] do
+      createParentOf child isStatic |> ignore
+
+    test <@ child.PropertyChangedHandlerCount = 1 @>
+    test <@ child.ErrorsChangedHandlerCount = 1 @>
+
+
+  /// The one handler serves every parent that is there, and none that is gone.
+  [<Fact>]
+  let ``when parents share a child, each of those that are alive must handle a notification of it`` () =
+    let child = KeptChildVm()
+    createParentOf child true |> ignore
+    let first = KeptChildParentVm(args Valid, child)
+    let second = KeptChildParentVm(args Valid, child)
+    first.Child |> ignore
+    second.Child |> ignore
+    GC.Collect ()
+    GC.WaitForPendingFinalizers ()
+    GC.Collect ()
+    child.HasErrorsReads <- 0
+
+    child.RaisePropertyChanged "HasErrors"
+
+    test <@ child.HasErrorsReads = 2 @>
+    GC.KeepAlive first
+    GC.KeepAlive second
 
 
   /// A child that the application keeps must not keep its parents alive with it.
