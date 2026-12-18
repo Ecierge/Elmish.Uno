@@ -38,13 +38,6 @@
       </Setter>
     </Style>
     -->
-    <Style x:Key="TextBoxErrorStyle" TargetType="TextBox">
-      <Setter Property="BorderBrush" Value="Red" />
-      <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
-    </Style>
-    <DataTemplate x:Key="ErrorItemTemplate">
-      <TextBlock Foreground="Red" Text="{Binding}" />
-    </DataTemplate>
   </Page.Resources>
   <Grid
     utoolkit:VisibleBoundsPadding.PaddingMask="All"
