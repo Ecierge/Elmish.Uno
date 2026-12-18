@@ -615,9 +615,22 @@ type ChildErrorsListener(suspended: bool) =
 
 
 /// <summary>
-/// A view model of this library. It raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for
-/// <see cref="INotifyDataErrorInfo.HasErrors"/> when the value changed, after its update or registration is complete.
+/// Marks a view model of this library: <c>DynamicViewModel</c>, <c>ViewModelBase</c> and its subclasses.
+/// It has no members. A parent that counts the errors of a child checks for it
+/// to choose which events of the child to listen to.
 /// </summary>
+/// <remarks>
+/// <para>
+/// A view model with this mark raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for <c>HasErrors</c>
+/// when the library changes its <see cref="INotifyDataErrorInfo.HasErrors"/>, and only once the value is final.
+/// So a parent listens to that event only. A subclass that changes the value of its override in another way
+/// raises the event itself.
+/// </para>
+/// <para>
+/// An object without the mark promises nothing: it can raise only <see cref="INotifyDataErrorInfo.ErrorsChanged"/>.
+/// So a parent listens to both events of it.
+/// </para>
+/// </remarks>
 type IAnnouncesHasErrors =
   interface
   end
@@ -664,19 +677,8 @@ type ChildErrorsRelay private () =
       parents <- parents |> Array.filter isAlive
 
   /// <summary>
-  /// <para>Subscribes to the events through which the child announces a change of <see cref="INotifyDataErrorInfo.HasErrors"/>.</para>
-  /// <para>
-  /// A view model of this library is not heard through <see cref="INotifyDataErrorInfo.ErrorsChanged"/>, which it raises
-  /// in the middle of an update. A parent that reads <see cref="INotifyDataErrorInfo.HasErrors"/> then can get a value
-  /// that does not last: a handler that runs later in the same update can change it back, for example by turning off
-  /// a rule of an override. The child then ends with the value that it had, so it announces nothing, and the parent
-  /// keeps the wrong one. <see cref="INotifyPropertyChanged.PropertyChanged"/> for <see cref="INotifyDataErrorInfo.HasErrors"/>
-  /// comes when the update is complete.
-  /// </para>
-  /// <para>
-  /// A view model of the application's own can raise <see cref="INotifyDataErrorInfo.ErrorsChanged"/> alone, so it is
-  /// heard through both events. Hearing a change twice is harmless, because the parent announces a value once.
-  /// </para>
+  /// Subscribes to the events through which the child announces a change of <see cref="INotifyDataErrorInfo.HasErrors"/>.
+  /// <see cref="IAnnouncesHasErrors"/> says which events they are.
   /// </summary>
   member private this.SubscribeTo (child: obj) =
     match child with
@@ -687,8 +689,17 @@ type ChildErrorsRelay private () =
           this.Notify ())
     | _ -> ()
     match child with
-    // PropertyChanged is enough for a view model of this library, and its ErrorsChanged comes too early
+    // A view model of this library: PropertyChanged above is enough, and its ErrorsChanged must not be heard,
+    // because it comes in the middle of an update, when HasErrors is not final yet. With ErrorsChanged heard:
+    //   1. An update makes the model of the child invalid. The child raises ErrorsChanged,
+    //      the parent reads HasErrors = true and announces it.
+    //   2. A later handler in the same update changes what an override of HasErrors reads,
+    //      so the child has no errors again.
+    //   3. The update ends. HasErrors of the child is false, as before the update,
+    //      so the child raises no PropertyChanged.
+    // Nothing tells the parent to read again, and the view keeps showing errors that are not there.
     | :? IAnnouncesHasErrors -> ()
+    // Any other object can raise ErrorsChanged only
     | :? INotifyDataErrorInfo as child -> child.ErrorsChanged.Add (fun _ -> this.Notify ())
     | _ -> ()
 
