@@ -40,11 +40,11 @@
     <!--<UnoExtensionsVersion>5.1.2</UnoExtensionsVersion>--> <!-- https://www.nuget.org/packages/Uno.Extensions.Core --><!--
     <UnoLoggingVersion>1.7.0</UnoLoggingVersion> --><!-- https://www.nuget.org/packages/Uno.Extensions.Logging.OSLog --><!--
     <UnoCoreLoggingSingletonVersion>4.1.1</UnoCoreLoggingSingletonVersion> --><!-- https://www.nuget.org/packages/Uno.Core.Extensions.Logging -->
-    <UnoResizetizerVersion>1.7.0</UnoResizetizerVersion> <!-- https://www.nuget.org/packages/Uno.Resizetizer --><!--
+    <!-- Uno.Sdk does not set it for the heads that are not single projects, so it is the version of its Resizetizer group -->
+    <UnoResizetizerVersion>1.12.7</UnoResizetizerVersion> <!-- https://www.nuget.org/packages/Uno.Resizetizer --><!--
     <UnoToolkitVersion>6.3.5</UnoToolkitVersion> --><!-- https://www.nuget.org/packages/Uno.Toolkit --><!--
     <UnoThemesVersion>5.3.1</UnoThemesVersion> --><!-- https://www.nuget.org/packages/Uno.Themes --><!--
     <UnoUniversalImageLoaderVersion>1.9.37</UnoUniversalImageLoaderVersion> --><!-- https://www.nuget.org/packages/Uno.UniversalImageLoader -->
-    <UnoWasmBootstrapVersion>8.0.21</UnoWasmBootstrapVersion> <!-- https://www.nuget.org/packages/Uno.Wasm.Bootstrap -->
   </PropertyGroup>
 
 </Project>
