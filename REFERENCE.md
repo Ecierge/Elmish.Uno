@@ -142,7 +142,8 @@ A rule across several properties belongs to the model as a whole and not to one 
 
 ```f#
 Binding.entityValidation (fun m ->
-  if m.Password.Contains m.Value then [ "The password must not contain the value" ] else [])
+  // Contains is true for an empty string, so an empty value is not looked for
+  if m.Value <> "" && m.Password.Contains m.Value then [ "The password must not contain the value" ] else [])
 ```
 
 `GetErrors` returns these errors for `null` and for `""`, `ErrorsChanged` is raised for `""` when they change, and they count in `HasErrors`. `PropertyChanged` is never raised for `""`, because it means that all properties changed. Use it at most once in a view model and put all rules into one function. To show the errors, point a control at the empty property name, for example `ValidationControl PropertyName=""` in the sample.
