@@ -518,6 +518,10 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
 
   let mutable setBindings = Map.empty<String, VmBinding<'model, 'msg, objnull>>
 
+  // The entity-level validation records the HasErrors of the base class, because the constructor cannot read
+  // an override. A listener reads the override, so that is read when the next listener subscribes
+  let mutable isBaseHasErrorsRecorded = false
+
   let mutable helper = ViewModelHelper.empty (fun () -> this) args
 
   let { loggingArgs = loggingArgs
@@ -585,7 +589,9 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
                   // The empty name is the entity-level validation, which a constructor registers. An override of HasErrors
                   // can read there what its subclass has not set yet, so the value of the base class is announced
                   let hasErrors =
-                    if name = "" then ViewModelHelper.currentHasErrors (fun () -> helper.HasErrors) helper
+                    if name = "" then
+                      isBaseHasErrorsRecorded <- true
+                      ViewModelHelper.currentHasErrors (fun () -> helper.HasErrors) helper
                     else vm.CurrentHasErrors ()
                   ViewModelHelper.raiseHasErrorsIfChanged hasErrors helper
                 return vmBinding
@@ -643,6 +649,8 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   ///   <see cref="INotifyDataErrorInfo.ErrorsChanged"/> is raised for the empty property name when they change,
   ///   and they count in <see cref="HasErrors"/>.
   ///   It does not call an override of <see cref="HasErrors"/>, so a subclass of the class that calls it can override the property.
+  ///   The first subscription to <see cref="INotifyPropertyChanged.PropertyChanged"/> after the call reads the override,
+  ///   so the constructor of that class must not subscribe to the event of its own view model.
   /// </summary>
   /// <param name="validate">Returns the errors associated with the given model.</param>
   /// <exception cref="InvalidOperationException">The view model already has entity-level validation.</exception>
@@ -661,6 +669,13 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   /// </summary>
   member private vm.CurrentHasErrors () =
     ViewModelHelper.currentHasErrors (fun () -> vm.HasErrors) helper
+
+  /// Records what a new listener is about to read, when the recorded value is that of the base class
+  member private vm.RecordHasErrorsForNewListener () =
+    if isBaseHasErrorsRecorded then
+      isBaseHasErrorsRecorded <- false
+      // The listeners that are there already hear of a difference; the new one reads the value itself
+      ViewModelHelper.raiseHasErrorsIfChanged (vm.CurrentHasErrors ()) helper
 
   interface IAnnouncesHasErrors
 
@@ -691,7 +706,13 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   interface INotifyPropertyChanged with
 #nowarn 3261 // Nullness warning
     [<CLIEvent>]
-    member _.PropertyChanged = (helper :> INotifyPropertyChanged).PropertyChanged
+    member vm.PropertyChanged =
+      let event = (helper :> INotifyPropertyChanged).PropertyChanged
+      { new IDelegateEvent<PropertyChangedEventHandler> with
+          member _.AddHandler handler =
+            vm.RecordHasErrorsForNewListener ()
+            event.AddHandler handler
+          member _.RemoveHandler handler = event.RemoveHandler handler }
 #warnon 3261 // Nullness warning
 
   interface INotifyDataErrorInfo with

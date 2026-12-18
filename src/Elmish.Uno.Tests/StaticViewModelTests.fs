@@ -475,6 +475,21 @@ type internal HandoverVm(args: ViewModelArgs<ValidityPair, string>) =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// <summary>
+/// A static view model that registers its rule in the constructor, and whose override of <see cref="ViewModelBase.HasErrors"/>
+/// hides the errors until it is switched on.
+/// </summary>
+type internal SwitchedRuleVm(model: Validity) as vm =
+  inherit ViewModelBase<Validity, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  do vm.AddEntityValidation Validity.errors
+
+  member val IsOn = false with get, set
+
+  override vm.HasErrors = vm.IsOn && base.HasErrors
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
 [<AutoOpen>]
 module Helpers =
 
@@ -1660,6 +1675,21 @@ module EntityValidation =
 
     test <@ vm'.HasErrors @>
     test <@ events.NumPcTriggersFor "HasErrors" = 1 @>
+
+
+  /// <summary>
+  /// The constructor records the value of the base class, but a listener reads the override. When the override
+  /// hides the errors as the listener subscribes, the update after it shows them has to announce them.
+  /// </summary>
+  [<Fact>]
+  let ``when an override hides the errors from the first listener and shows them later, must trigger PC on HasErrors`` () =
+    let vm = SwitchedRuleVm(Invalid "wrong")
+    let announced = hasErrorsAnnouncements vm
+
+    vm.IsOn <- true
+    vm.UpdateModel (Invalid "wrong")
+
+    Assert.Equal<bool> ([ true ], announced)
 
 
   /// The errors of the whole model have one name, the empty one. A view model therefore has one such validation,
