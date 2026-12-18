@@ -4,7 +4,6 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
   xmlns:i="using:Microsoft.Xaml.Interactivity"
-  xmlns:ie="using:Microsoft.Xaml.Interactions.Core"
   xmlns:local="using:Elmish.Uno.Samples.EventBindingsAndBehaviors"
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
   xmlns:samples="using:Elmish.Uno.Samples"
@@ -24,12 +23,12 @@
       <StackPanel Margin="0,0,25,0">
         <TextBox Width="100" IsReadOnly="True">
           <i:Interaction.Behaviors>
-            <ie:EventTriggerBehavior EventName="FocusEngaged">
-              <ie:InvokeCommandAction Command="{Binding GotFocus1}" />
-            </ie:EventTriggerBehavior>
-            <ie:EventTriggerBehavior EventName="FocusDisengaged">
-              <ie:InvokeCommandAction Command="{Binding LostFocus1}" />
-            </ie:EventTriggerBehavior>
+            <i:EventTriggerBehavior EventName="FocusEngaged">
+              <i:InvokeCommandAction Command="{Binding GotFocus1}" />
+            </i:EventTriggerBehavior>
+            <i:EventTriggerBehavior EventName="FocusDisengaged">
+              <i:InvokeCommandAction Command="{Binding LostFocus1}" />
+            </i:EventTriggerBehavior>
           </i:Interaction.Behaviors>
         </TextBox>
         <TextBlock
@@ -40,12 +39,12 @@
       <StackPanel Margin="0,0,0,0">
         <TextBox Width="100" IsReadOnly="True">
           <i:Interaction.Behaviors>
-            <ie:EventTriggerBehavior EventName="FocusEngaged">
-              <ie:InvokeCommandAction Command="{Binding GotFocus2}" />
-            </ie:EventTriggerBehavior>
-            <ie:EventTriggerBehavior EventName="FocusDisengaged">
-              <ie:InvokeCommandAction Command="{Binding LostFocus2}" />
-            </ie:EventTriggerBehavior>
+            <i:EventTriggerBehavior EventName="FocusEngaged">
+              <i:InvokeCommandAction Command="{Binding GotFocus2}" />
+            </i:EventTriggerBehavior>
+            <i:EventTriggerBehavior EventName="FocusDisengaged">
+              <i:InvokeCommandAction Command="{Binding LostFocus2}" />
+            </i:EventTriggerBehavior>
           </i:Interaction.Behaviors>
         </TextBox>
         <TextBlock
@@ -79,9 +78,9 @@
       IsReadOnly="True"
       Visibility="{Binding TextBoxVisibility}">
       <i:Interaction.Behaviors>
-        <ie:DataTriggerBehavior Binding="{Binding Visibility, ElementName=TextBox}">
+        <i:DataTriggerBehavior Binding="{Binding Visibility, ElementName=TextBox}">
           <local:FocusAction />
-        </ie:DataTriggerBehavior>
+        </i:DataTriggerBehavior>
       </i:Interaction.Behaviors>
     </TextBox>
     <!--<Separator Margin="0,16,0,16" />-->
