@@ -522,6 +522,9 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   // an override. A listener reads the override, so that is read when the next listener subscribes
   let mutable isBaseHasErrorsRecorded = false
 
+  // Somebody subscribed to PropertyChanged, so the view model is constructed and its override can be read
+  let mutable isListenedTo = false
+
   let mutable helper = ViewModelHelper.empty (fun () -> this) args
 
   let { loggingArgs = loggingArgs
@@ -588,8 +591,9 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
                 if not childErrors.Suspended then
                   // The empty name is the entity-level validation, which a constructor registers. An override of HasErrors
                   // can read there what its subclass has not set yet, so the value of the base class is announced
+                  // then. A registration after a subscription is not in the constructor, and the listener reads the override
                   let hasErrors =
-                    if name = "" then
+                    if name = "" && not isListenedTo then
                       isBaseHasErrorsRecorded <- true
                       ViewModelHelper.currentHasErrors (fun () -> helper.HasErrors) helper
                     else vm.CurrentHasErrors ()
@@ -648,9 +652,10 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
   ///   The errors are returned by <see cref="GetErrors"/> for <see langword="null"/> and for an empty property name,
   ///   <see cref="INotifyDataErrorInfo.ErrorsChanged"/> is raised for the empty property name when they change,
   ///   and they count in <see cref="HasErrors"/>.
-  ///   It does not call an override of <see cref="HasErrors"/>, so a subclass of the class that calls it can override the property.
-  ///   The first subscription to <see cref="INotifyPropertyChanged.PropertyChanged"/> after the call reads the override,
-  ///   so the constructor of that class must not subscribe to the event of its own view model.
+  ///   While nothing listens to <see cref="INotifyPropertyChanged.PropertyChanged"/>, it does not call an override
+  ///   of <see cref="HasErrors"/>, so a subclass of the class that calls it can override the property.
+  ///   A subscription to the event makes the override be read, so the constructor of that class must not subscribe
+  ///   to the event of its own view model.
   /// </summary>
   /// <param name="validate">Returns the errors associated with the given model.</param>
   /// <exception cref="InvalidOperationException">The view model already has entity-level validation.</exception>
@@ -672,6 +677,7 @@ type ViewModelBase<'model, 'msg when 'model : not null and 'msg : not null>(args
 
   /// Records what a new listener is about to read, when the recorded value is that of the base class
   member private vm.RecordHasErrorsForNewListener () =
+    isListenedTo <- true
     if isBaseHasErrorsRecorded then
       isBaseHasErrorsRecorded <- false
       // The listeners that are there already hear of a difference; the new one reads the value itself

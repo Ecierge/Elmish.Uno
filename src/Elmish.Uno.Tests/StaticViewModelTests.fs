@@ -490,6 +490,20 @@ type internal SwitchedRuleVm(model: Validity) as vm =
 
   member vm.UpdateModel m = IViewModel.updateModel (vm, m)
 
+/// <summary>
+/// The same view model, but it registers its rule when it is asked to, which can be after a listener subscribed.
+/// </summary>
+type internal LateRuleVm(model: Validity) =
+  inherit ViewModelBase<Validity, string>({ initialModel = model; dispatch = ignore; loggingArgs = LoggingViewModelArgs.none })
+
+  member val IsOn = false with get, set
+
+  override vm.HasErrors = vm.IsOn && base.HasErrors
+
+  member vm.Register () = vm.AddEntityValidation Validity.errors
+
+  member vm.UpdateModel m = IViewModel.updateModel (vm, m)
+
 [<AutoOpen>]
 module Helpers =
 
@@ -1686,6 +1700,19 @@ module EntityValidation =
     let vm = SwitchedRuleVm(Invalid "wrong")
     let announced = hasErrorsAnnouncements vm
 
+    vm.IsOn <- true
+    vm.UpdateModel (Invalid "wrong")
+
+    Assert.Equal<bool> ([ true ], announced)
+
+
+  /// A listener that is there before the validation is registered reads the override, so that is what it must hear about.
+  [<Fact>]
+  let ``when the validation is registered after a listener and the override shows its errors later, must trigger PC on HasErrors`` () =
+    let vm = LateRuleVm(Invalid "wrong")
+    let announced = hasErrorsAnnouncements vm
+
+    vm.Register ()
     vm.IsOn <- true
     vm.UpdateModel (Invalid "wrong")
 
