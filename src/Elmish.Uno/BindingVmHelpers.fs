@@ -18,6 +18,7 @@ type UpdateData =
 
 module UpdateData =
   let isPropertyChanged = function PropertyChanged _ -> true | _ -> false
+  let isErrorsChanged = function ErrorsChanged _ -> true | _ -> false
 
 
 type GetErrorSubModelSelectedItem =
@@ -402,6 +403,7 @@ type SubModelSelectedItemLast() =
     fun a b -> this.Recursive(a) - this.Recursive(b)
 
 
+/// The errors of the outermost validation of a binding, which include those of the validations inside it
 type FirstValidationErrors() =
 
   member this.Recursive<'model, 'msg, 't>
@@ -412,7 +414,7 @@ type FirstValidationErrors() =
     | Cached b -> this.Recursive b.Binding
     | Lazy b -> this.Recursive b.Binding
     | AlterMsgStream b -> this.Recursive b.Binding
-    | Validatation b -> b.Errors |> ValueSome // TODO: what if there is more than one validation effect?
+    | Validatation b -> b.Errors |> ValueSome
 
 
 type FuncsFromSubModelSeqKeyed() =
@@ -650,7 +652,12 @@ type Initialize<'t>
       | ValidationData d ->
           let d = d |> BindingData.Validation.measureFunctions measure
           let! b = this.Recursive(initialModel, dispatch, getRootModel, getCurrentModel, d.BindingData)
-          return b.AddValidation initialModel d.Validate
+          // A view model reads the errors of the outermost validation only, so it carries those of the validations inside it
+          let validate =
+            match FirstValidationErrors().Recursive(b) with
+            | ValueSome inner -> fun model -> inner.Value @ d.Validate model
+            | ValueNone -> d.Validate
+          return b.AddValidation initialModel validate
       | LazyData d ->
           let initialModel' = d.Get initialModel
           let getCurrentModel' : unit -> obj = getCurrentModel >> d.Get
@@ -851,11 +858,13 @@ type Update<'t>
       | Validatation b ->
           let updates = this.Recursive(currentModel, newModel, b.Binding)
           let newErrors = b.Validate newModel
-          if b.Errors.Value <> newErrors then
-            b.Errors.Value <- newErrors
-            ErrorsChanged name :: updates
+          // A validation inside this one can announce a change. What counts is a change of the combined errors
+          let announced = updates |> List.exists UpdateData.isErrorsChanged
+          if b.Errors.Value = newErrors then
+            if announced then updates |> List.filter (UpdateData.isErrorsChanged >> not) else updates
           else
-            updates
+            b.Errors.Value <- newErrors
+            if announced then updates else ErrorsChanged name :: updates
       | Lazy b ->
           let currentModel' = currentModel |> b.Get
           let newModel' = newModel |> b.Get
