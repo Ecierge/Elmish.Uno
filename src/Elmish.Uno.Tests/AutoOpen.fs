@@ -58,6 +58,26 @@ let allocatedBytes (action: unit -> unit) =
   System.GC.GetAllocatedBytesForCurrentThread () - before
 
 
+/// The model of a view model in the tests of errors
+[<Struct>]
+type Validity =
+  | Valid
+  | Invalid of Error: string
+
+
+module Validity =
+
+  /// The errors of a model, as the validation of a binding returns them
+  let errors validity =
+    match validity with
+    | Valid -> []
+    | Invalid error -> [ error ]
+
+
+/// The model of a view model whose two validations have to pass or fail independently
+type internal ValidityPair = { First: Validity; Second: Validity }
+
+
 [<RequireQualifiedAccess>]
 module Gen =
 

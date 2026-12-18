@@ -815,22 +815,26 @@ module TwoWayValidate =
   /// neither when it stops at a binding with errors, nor when it checks every binding and finds none.
   /// </summary>
   [<Theory>]
-  [<InlineData(-1, true)>]
-  [<InlineData(1, false)>]
-  let ``HasErrors must not allocate`` (model: int) (expected: bool) =
+  [<InlineData(true)>]
+  [<InlineData(false)>]
+  let ``HasErrors must not allocate`` (hasErrors: bool) =
     let get _ = ""
     let set _ _ = ""
-    let validateNegative m = if m < 0 then ValueSome (string m) else ValueNone
+    let validate validity =
+      match validity with
+      | Valid -> ValueNone
+      | Invalid error -> ValueSome error
     let validateNever _ = ValueNone
     let bindings =
       [ twoWayValidate "First" get set validateNever
-        twoWayValidate "Second" get set validateNegative
+        twoWayValidate "Second" get set validate
         twoWayValidate "Third" get set validateNever ]
+    let model = if hasErrors then Invalid "wrong" else Valid
     let vm = TestVm(model, bindings) :> INotifyDataErrorInfo
 
     let allocated = allocatedBytes (fun () -> for _ in 1 .. 1000 do vm.HasErrors |> ignore)
 
-    test <@ vm.HasErrors = expected @>
+    test <@ vm.HasErrors = hasErrors @>
     test <@ allocated = 0L @>
 
 
