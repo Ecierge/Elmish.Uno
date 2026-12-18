@@ -1,0 +1,36 @@
+﻿<Page
+  x:Class="Elmish.Uno.Samples.ValidationStatic.ValidationStaticPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:ctrl="using:Elmish.Uno.Samples.Controls"
+  xmlns:utoolkit="using:Uno.UI.Toolkit"
+  Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+  <StackPanel
+    utoolkit:VisibleBoundsPadding.PaddingMask="All"
+    MinWidth="300"
+    Margin="0,25,0,0"
+    HorizontalAlignment="Center"
+    VerticalAlignment="Top"
+    Spacing="12">
+
+    <ctrl:ValidationControl
+      PropertyName="Password"
+      ErrorContentStyle="{StaticResource TextBoxErrorStyle}"
+      ErrorItemTemplate="{StaticResource ErrorItemTemplate}">
+      <TextBox Header="Password" Text="{Binding Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+    </ctrl:ValidationControl>
+
+    <TextBox Header="Confirm the password" Text="{Binding Confirmation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+    <!-- The empty PropertyName shows the errors of the whole model, not of one property -->
+    <ctrl:ValidationControl
+      PropertyName=""
+      ErrorItemTemplate="{StaticResource ErrorItemTemplate}">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <TextBlock Text="The form has errors:" />
+        <TextBlock Text="{Binding HasErrors}" />
+      </StackPanel>
+    </ctrl:ValidationControl>
+  </StackPanel>
+</Page>

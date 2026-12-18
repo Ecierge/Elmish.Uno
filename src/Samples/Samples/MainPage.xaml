@@ -42,6 +42,7 @@
       <samples:SampleItem Title="SubModelErrors" />
       <samples:SampleItem Title="UiBoundCmdParam" />
       <samples:SampleItem Title="Validation" />
+      <samples:SampleItem Title="ValidationStatic" />
       <samples:SampleItem Title="FileDialogs" />
       <samples:SampleItem Title="FileDialogsCmdMsg" />
       <samples:SampleItem Title="EventBindingsAndBehaviors" />
