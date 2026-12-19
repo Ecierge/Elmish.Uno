@@ -14,6 +14,11 @@
     VerticalAlignment="Top"
     Spacing="12">
 
+    <TextBlock
+      MaxWidth="420"
+      Text="A static view model with two kinds of validation. Binding.addValidation checks one property, and its error shows under the field. A rule across two properties, that the passwords are the same, belongs to the whole model: AddEntityValidation adds it, and its error shows at the bottom through the empty property name."
+      TextWrapping="Wrap" />
+
     <ctrl:ValidationControl
       PropertyName="Password"
       ErrorContentStyle="{StaticResource TextBoxErrorStyle}"

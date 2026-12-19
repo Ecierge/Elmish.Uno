@@ -14,6 +14,11 @@
     VerticalAlignment="Top"
     Spacing="12">
 
+    <TextBlock
+      MaxWidth="420"
+      Text="Guest and Company are child view models, and each one validates its own name. Binding.addSubModelErrors counts the errors of the guest in HasErrors of the form. Binding.addSubModelErrorsWhen counts the errors of the company only for a business trip: check and clear the box to see it."
+      TextWrapping="Wrap" />
+
     <!-- Each of the two forms has a view model of its own, which validates the name and has its own HasErrors -->
     <StackPanel Spacing="4">
       <ctrl:ValidationControl
