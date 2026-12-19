@@ -665,7 +665,7 @@ module BindingData =
         ItemEquals = fun a1 a2 -> d.ItemEquals (inMapA a1) (inMapA a2)
       }
 
-    let boxMinorTypes d = d |> mapMinorTypes box (fun id -> id :> obj) LanguagePrimitives.IntrinsicFunctions.UnboxFast
+    let boxMinorTypes d = d |> mapMinorTypes box (fun id -> id :> obj) unbox
 
     let create itemEquals getId incrementalLoader =
       {
