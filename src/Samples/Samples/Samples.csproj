@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Uno.Sdk">
   <PropertyGroup>
     <TargetFrameworks>
-      $(DotNetVersion)-windows10.0.28000;
       $(DotNetVersion);
+      $(DotNetVersion)-windows10.0.28000;
       $(DotNetVersion)-android;
       $(DotNetVersion)-ios;
       $(DotNetVersion)-maccatalyst

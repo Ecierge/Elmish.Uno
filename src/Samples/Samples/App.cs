@@ -15,7 +15,10 @@ public class App : Application
 #endif
 
 #if DEBUG
+        // UseStudio comes with Uno.UI.HotDesign, which this library does not get from Uno.Sdk
+#pragma warning disable UNO0008
         MainWindow.EnableHotReload();
+#pragma warning restore UNO0008
 #endif
 
 

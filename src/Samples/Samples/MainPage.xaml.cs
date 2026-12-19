@@ -31,6 +31,7 @@ namespace Elmish.Uno.Samples
             this.InitializeComponent();
         }
 
+        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2057", Justification = "The sample pages are referenced by XAML, so trimming keeps them")]
         private void OnItemClick(object sender, ItemClickEventArgs e)
         {
             var item = (e.ClickedItem as SampleItem)!;

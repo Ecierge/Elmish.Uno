@@ -1,13 +1,15 @@
 ﻿<Project Sdk="Uno.Sdk">
   <PropertyGroup>
     <TargetFrameworks>
-      $(DotNetVersion)-windows10.0.28000;
       $(DotNetVersion);
+      $(DotNetVersion)-windows10.0.28000;
       $(DotNetVersion)-android;
       $(DotNetVersion)-ios;
       $(DotNetVersion)-maccatalyst
     </TargetFrameworks>
     <TargetFrameworks Condition="'$(OverrideTargetFramework)'!=''">$(OverrideTargetFramework)</TargetFrameworks>
+    <!-- Without it Uno.Sdk makes the browser and desktop builds of this library an app head -->
+    <OutputType>Library</OutputType>
   </PropertyGroup>
 
   <ItemGroup>
