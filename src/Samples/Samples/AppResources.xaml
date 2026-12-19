@@ -12,4 +12,13 @@
 
   <tconv:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
   <tconv:IFormattableToStringConverter x:Key="FormatStringConverter" />
+
+  <!-- The look of the validation errors on the sample pages -->
+  <Style x:Key="TextBoxErrorStyle" TargetType="TextBox">
+    <Setter Property="BorderBrush" Value="Red" />
+    <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+  </Style>
+  <DataTemplate x:Key="ErrorItemTemplate">
+    <TextBlock Foreground="Red" Text="{Binding}" />
+  </DataTemplate>
 </ResourceDictionary>

@@ -21,8 +21,10 @@
     <Compile Include="SubModelSelectedItem.fs" />
     <Compile Include="SubModelSelectedItem.Cascading.fs" />
     <Compile Include="SubModelSeq.fs" />
+    <Compile Include="SubModelErrors.fs" />
     <Compile Include="UiBoundCmdParam.fs" />
     <Compile Include="Validation.fs" />
+    <Compile Include="ValidationStatic.fs" />
     <Compile Include="FileDialogs.fs" />
     <Compile Include="FileDialogs.CmdMsg.fs" />
     <Compile Include="EventBindingsAndBehaviors.fs" />
