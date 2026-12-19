@@ -14,7 +14,7 @@ module NameForm =
 
   let initial = { Name = "" }
 
-  let update (SetName name) m = { m with Name = name }
+  let update (SetName name) (m: Model) = { m with Name = name }
 
   let errorsOnName name =
     if String.IsNullOrWhiteSpace name then
