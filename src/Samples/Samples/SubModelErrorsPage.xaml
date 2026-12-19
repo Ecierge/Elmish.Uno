@@ -14,29 +14,42 @@
     VerticalAlignment="Top"
     Spacing="12">
 
-    <!-- Each of the two forms has a view model of its own, which validates the name -->
-    <ctrl:ValidationControl
-      DataContext="{Binding Guest}"
-      PropertyName="Name"
-      ErrorContentStyle="{StaticResource TextBoxErrorStyle}"
-      ErrorItemTemplate="{StaticResource ErrorItemTemplate}">
-      <TextBox Header="Guest" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-    </ctrl:ValidationControl>
+    <!-- Each of the two forms has a view model of its own, which validates the name and has its own HasErrors -->
+    <StackPanel Spacing="4">
+      <ctrl:ValidationControl
+        DataContext="{Binding Guest}"
+        PropertyName="Name"
+        ErrorContentStyle="{StaticResource TextBoxErrorStyle}"
+        ErrorItemTemplate="{StaticResource ErrorItemTemplate}">
+        <TextBox Header="Guest" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+      </ctrl:ValidationControl>
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <TextBlock Text="The guest has errors:" />
+        <TextBlock Text="{Binding Guest.HasErrors}" />
+      </StackPanel>
+    </StackPanel>
 
     <CheckBox Content="Business trip" IsChecked="{Binding IsBusinessTrip, Mode=TwoWay}" />
 
-    <ctrl:ValidationControl
-      DataContext="{Binding Company}"
-      PropertyName="Name"
-      ErrorContentStyle="{StaticResource TextBoxErrorStyle}"
-      ErrorItemTemplate="{StaticResource ErrorItemTemplate}">
-      <TextBox Header="Company" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-    </ctrl:ValidationControl>
+    <StackPanel Spacing="4">
+      <ctrl:ValidationControl
+        DataContext="{Binding Company}"
+        PropertyName="Name"
+        ErrorContentStyle="{StaticResource TextBoxErrorStyle}"
+        ErrorItemTemplate="{StaticResource ErrorItemTemplate}">
+        <TextBox Header="Company" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+      </ctrl:ValidationControl>
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <TextBlock Text="The company has errors:" />
+        <TextBlock Text="{Binding Company.HasErrors}" />
+        <TextBlock Text="(counted only for a business trip)" />
+      </StackPanel>
+    </StackPanel>
 
     <!-- HasErrors of the whole form counts the errors of the forms in it -->
     <StackPanel Orientation="Horizontal" Spacing="4">
-      <TextBlock Text="The form has errors:" />
-      <TextBlock Text="{Binding HasErrors}" />
+      <TextBlock FontWeight="SemiBold" Text="The form has errors:" />
+      <TextBlock FontWeight="SemiBold" Text="{Binding HasErrors}" />
     </StackPanel>
   </StackPanel>
 </Page>
