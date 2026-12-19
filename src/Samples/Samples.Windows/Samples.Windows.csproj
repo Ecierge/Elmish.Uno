@@ -6,6 +6,9 @@
     <Platforms>x86;x64;arm64</Platforms>
 
 
+    <!-- Uno.Sdk names a publish profile that the sample does not have -->
+    <NoWarn>$(NoWarn);NETSDK1198</NoWarn>
+
     <!-- Bundles the WinAppSDK binaries -->
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
 

@@ -1,3 +1,19 @@
 ﻿<Project>
+  <!--
+    This file shadows src\Directory.Build.targets, so the F# projects of the samples need these properties here too:
+    the global usings mock and the hot reload info of Uno are C# files, and the F# compiler rejects them.
+  -->
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)'=='.fsproj'">
+    <UnoDisableGenerateGlobalUsingsMock>true</UnoDisableGenerateGlobalUsingsMock>
+    <UnoGenerateHotReloadInfo>false</UnoGenerateHotReloadInfo>
+    <!-- The Directory.Build.rsp of the host repository passes ParallelCompilation, which the compiler marks as meant for tests -->
+    <NoWarn>$(NoWarn);FS0075</NoWarn>
+  </PropertyGroup>
+
+  <!-- Uno.Sdk turns the assembly version off, and CA1016 asks for it -->
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)'=='.csproj'">
+    <GenerateAssemblyVersionAttribute>true</GenerateAssemblyVersionAttribute>
+  </PropertyGroup>
+
   <Import Project="..\WindowsSdk.targets" />
 </Project>
