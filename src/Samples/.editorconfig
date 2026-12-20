@@ -1,3 +1,0 @@
-[*.cs]
-# CA1501: Avoid excessive inheritance. The controls of the samples inherit the deep hierarchy of the UI framework.
-dotnet_diagnostic.CA1501.severity = none
