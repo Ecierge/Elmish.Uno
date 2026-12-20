@@ -14,12 +14,12 @@ public class App : Application
         MainWindow = Microsoft.UI.Xaml.Window.Current!;
 #endif
 
-        OnMainWindowCreated();
-
         // Do not repeat app initialization when the Window already has content,
         // just ensure that the window is active
         if (MainWindow.Content is not Shell shell)
         {
+            OnMainWindowCreated();
+
             // Create a Frame to act as the navigation context and navigate to the first page
             shell = new Shell();
 
