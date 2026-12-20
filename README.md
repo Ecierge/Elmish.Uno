@@ -1,7 +1,7 @@
 WinUI/Uno Platfrom done the Elmish Way
 =======================
 
-<img src="https://raw.githubusercontent.com/xperiandri/Elmish.Uno/master/logo/elmish-uno-logo-ghreadme.png" width="300" align="right" />
+<img src="https://raw.githubusercontent.com/Ecierge/Elmish.Uno/Ecierge/logo/elmish-uno-logo-ghreadme.png" width="300" align="right" />
 
 [![NuGet version](https://img.shields.io/nuget/v/Elmish.Uno.svg)](https://www.nuget.org/packages/Elmish.Uno) [![NuGet downloads](https://img.shields.io/nuget/dt/Elmish.Uno.svg)](https://www.nuget.org/packages/Elmish.Uno) [![Build status](https://github.com/xperiandri/Elmish.Uno/actions/workflows/continuous_integration.yml/badge.svg)](https://github.com/xperiandri/Elmish.Uno/actions/workflows/continuous_integration.yml)
 
