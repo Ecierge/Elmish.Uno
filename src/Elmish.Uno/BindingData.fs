@@ -665,7 +665,9 @@ module BindingData =
         ItemEquals = fun a1 a2 -> d.ItemEquals (inMapA a1) (inMapA a2)
       }
 
-    let boxMinorTypes d = d |> mapMinorTypes box (fun id -> id :> obj) unbox
+#nowarn "1204" // The function is for use by compiled F# code and should not be used directly
+    let boxMinorTypes d = d |> mapMinorTypes box (fun id -> id :> obj) LanguagePrimitives.IntrinsicFunctions.UnboxFast
+#warnon "1204"
 
     let create itemEquals getId incrementalLoader =
       {
