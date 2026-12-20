@@ -14,15 +14,12 @@ public class App : Application
         MainWindow = Microsoft.UI.Xaml.Window.Current!;
 #endif
 
-#if DEBUG
-        MainWindow.EnableHotReload();
-#endif
-
-
         // Do not repeat app initialization when the Window already has content,
         // just ensure that the window is active
         if (MainWindow.Content is not Shell shell)
         {
+            OnMainWindowCreated();
+
             // Create a Frame to act as the navigation context and navigate to the first page
             shell = new Shell();
 
@@ -42,6 +39,13 @@ public class App : Application
 
         // Ensure the current window is active
         MainWindow.Activate();
+    }
+
+    /// <summary>
+    /// Runs when <see cref="MainWindow"/> is there but has no content yet
+    /// </summary>
+    protected virtual void OnMainWindowCreated()
+    {
     }
 
     /// <summary>

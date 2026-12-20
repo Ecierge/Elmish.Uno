@@ -31,6 +31,7 @@ namespace Elmish.Uno.Samples
             this.InitializeComponent();
         }
 
+        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2057", Justification = "The sample pages are opened by name, and the linker descriptor of the Wasm head keeps the sample assembly whole")]
         private void OnItemClick(object sender, ItemClickEventArgs e)
         {
             var item = (e.ClickedItem as SampleItem)!;

@@ -65,6 +65,10 @@
   <ItemGroup>
     <ProjectReference Include="..\Samples\Samples.csproj" />
   </ItemGroup>
+  <PropertyGroup>
+    <!-- IL2026 comes from the bindable metadata that Uno generates for the behaviors of the Community Toolkit -->
+    <NoWarn>$(NoWarn);IL2026</NoWarn>
+  </PropertyGroup>
   <Import Project="..\Samples.Shared\base.props" />
 
   <Target Name="ValidateOverrides" BeforeTargets="Restore;_CheckForUnsupportedTargetFramework" Condition="'$(OverrideTargetFramework)' != ''">

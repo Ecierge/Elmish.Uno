@@ -1,6 +1,6 @@
 <linker>
-  <assembly fullname="Samples" />
-  <assembly fullname="Samples.Wasm" />
+  <assembly fullname="Elmish.Uno.Samples" />
+  <assembly fullname="Elmish.Uno.Samples.Wasm" />
 
   <!--
   Uncomment this section when using JSON.NET
