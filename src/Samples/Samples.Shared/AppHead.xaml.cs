@@ -7,6 +7,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 
 using global::Uno.Resizetizer;
+#if DEBUG
+using global::Uno.UI;
+#endif
 
 public sealed partial class AppHead : App
 {
@@ -30,6 +33,11 @@ public sealed partial class AppHead : App
 
         MainWindow.SetWindowIcon();
     }
+
+#if DEBUG
+    /// <inheritdoc/>
+    protected override void OnMainWindowCreated() => MainWindow.UseStudio();
+#endif
 
     /// <summary>
     /// Configures global Uno Platform logging

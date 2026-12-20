@@ -14,13 +14,7 @@ public class App : Application
         MainWindow = Microsoft.UI.Xaml.Window.Current!;
 #endif
 
-#if DEBUG
-        // UseStudio comes with Uno.UI.HotDesign, which this library does not get from Uno.Sdk
-#pragma warning disable UNO0008
-        MainWindow.EnableHotReload();
-#pragma warning restore UNO0008
-#endif
-
+        OnMainWindowCreated();
 
         // Do not repeat app initialization when the Window already has content,
         // just ensure that the window is active
@@ -45,6 +39,13 @@ public class App : Application
 
         // Ensure the current window is active
         MainWindow.Activate();
+    }
+
+    /// <summary>
+    /// Runs when <see cref="MainWindow"/> is there but has no content yet
+    /// </summary>
+    protected virtual void OnMainWindowCreated()
+    {
     }
 
     /// <summary>
