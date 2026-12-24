@@ -51,7 +51,10 @@ public class ObservableLookup<TKey, TElement> :
 
     public IComparer<TKey> Comparer => groupings.Comparer;
 
-    private int CountIndex (TKey key) => this.groupings.Keys.Count(k => this.groupings.Comparer.Compare(k, key) > 0);
+    /// <summary>
+    /// The index of the group with <paramref name="key"/>, or the index that it had when it is removed already: the number of the groups before it.
+    /// </summary>
+    private int CountIndex (TKey key) => this.groupings.Keys.Count(k => this.groupings.Comparer.Compare(k, key) < 0);
 
     private void OnGroupChanged(object sender, NotifyCollectionChangedEventArgs e)
     {

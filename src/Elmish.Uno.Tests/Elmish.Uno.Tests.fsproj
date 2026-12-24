@@ -20,6 +20,7 @@
   <ItemGroup>
     <Compile Include="AutoOpen.fs" />
     <Compile Include="MergeTests.fs" />
+    <Compile Include="ObservableLookupTests.fs" />
     <Compile Include="BindingVmHelpersTests.fs" />
     <Compile Include="DynamicViewModelTests.fs" />
     <Compile Include="StaticViewModelTests.fs" />
