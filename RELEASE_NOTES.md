@@ -6,6 +6,7 @@
 * Added `UnoProgram.mapInit` and `UnoProgram.mapUpdate`, which map the init and the update function of a program, for example to wrap the commands they return.
 * Add `Binding.addSubModelErrors` and `Binding.addSubModelErrorsWhen`: the errors of child view models count in the `HasErrors` of the parent, which raises `PropertyChanged` for it.
 * Add `Binding.entityValidation` and `ViewModelBase.AddEntityValidation`: validation of the whole model, returned by `GetErrors` for `null` and `""`, with `ErrorsChanged` for `""`.
+* `ObservableLookup` announces an added or a removed group at its index. It counted the groups after the group instead of the ones before it, so a view that follows the changes, such as a `CollectionViewSource` on Uno, showed a wrong group.
 
 #### 4.0.0-beta-56
 * Add NotifyPropertyChanged for the HasErrors property.
