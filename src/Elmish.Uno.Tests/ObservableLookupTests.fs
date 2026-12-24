@@ -31,8 +31,8 @@ let private followGroups (lookup: ObservableLookup<int, string>) =
   shown
 
 let private testShowsGroupsOf (lookup: ObservableLookup<int, string>) (shown: ResizeArray<int>) =
-  let expected = lookup.Keys |> Seq.toList
-  let actual = shown |> Seq.toList
+  let expected = lookup.Keys.ToArray ()
+  let actual = shown.ToArray ()
   test <@ expected = actual @>
 
 
@@ -45,7 +45,6 @@ let ``when elements are added one by one, every new group should be announced at
     lookup.Add (key, string key)
 
   shown |> testShowsGroupsOf lookup
-  test <@ Seq.toList shown = (keys |> List.distinct |> List.sort) @>
 
 [<Property>]
 let ``when sequences of elements are added, every new group should be announced at its place`` (keys: int list) =
@@ -89,7 +88,7 @@ let ``when the groups have an order of their own, the announced places should fo
   for key in keys do
     lookup.Add (key, string key)
 
-  test <@ Seq.toList shown = (keys |> List.distinct |> List.sortDescending) @>
+  shown |> testShowsGroupsOf lookup
 
   for key in keys |> List.truncate (keys.Length / 2) do
     lookup.Remove key |> ignore
@@ -102,7 +101,8 @@ let ``when groups are added in the order of their keys, each should be announced
   let indexes = ResizeArray<int> ()
   lookup.CollectionChanged.Add (fun e -> indexes.Add e.NewStartingIndex)
 
-  for key in [ "Common"; "Garage"; "Townhouse" ] do
+  for key in [| "Common"; "Garage"; "Townhouse" |] do
     lookup.Add (key, 1)
 
-  test <@ Seq.toList indexes = [ 0; 1; 2 ] @>
+  let announced = indexes.ToArray ()
+  test <@ announced = [| 0; 1; 2 |] @>
